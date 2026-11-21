@@ -312,3 +312,150 @@ def test_saturated_earliest_clearance_fallback():
     assert act["incident_id"] == "INC-REAL"
     # Even though both are full, H1 has much earlier clearance (30s vs 600s)
     assert act["target_hospital_id"] == "H1"
+
+
+# ---------------------------------------------------------------------------
+# Seam & Engine Regression Tests (Gates G2 - G5)
+# ---------------------------------------------------------------------------
+
+def test_fractional_edge_traversal_across_ticks():
+    """G2: Ambulance traversing an edge with travel time > dt_seconds does not freeze."""
+    from src.sim_engine import advance_world, make_initial_snapshot
+
+    # Edge free flow 45.0s -> siren time = 45.0 / 1.35 = 33.33s > 30.0s dt
+    map_data = {
+        "nodes": {"A": {"id": "A"}, "B": {"id": "B"}},
+        "adjacency": {"A": [{"to": "B", "edge_id": "A->B", "free_flow_time_s": 45.0}], "B": []},
+        "hospitals": {},
+        "stations": {"S1": {"node_id": "A"}},
+    }
+    snap = make_initial_snapshot(map_data, ((), ()))
+    snap["ambulances"][0]["state"] = "DISPATCHED_TO_SCENE"
+    snap["ambulances"][0]["remaining_path"] = ["A", "B"]
+
+    # Tick 1: Progresses along edge, does not reach B, edge_traversal_remaining_s decrements
+    snap = advance_world(snap, [], 30.0, ((), ()), [], {})
+    amb = snap["ambulances"][0]
+    assert amb["current_node"] == "A"
+    assert amb["remaining_path"] == ["A", "B"]
+    assert amb.get("edge_traversal_remaining_s", 0.0) > 0.0
+
+    # Tick 2: Completes remaining 3.33s, arrives at B
+    snap = advance_world(snap, [], 30.0, ((), ()), [], {})
+    amb2 = snap["ambulances"][0]
+    assert amb2["current_node"] == "B"
+    assert len(amb2["remaining_path"]) <= 1
+
+
+def test_hospital_queue_wait_delays_bed_tick():
+    """G3: Saturated ER holds ambulance in queue and delays er_bed_tick."""
+    from src.sim_engine import advance_world, make_initial_snapshot
+
+    map_data = {
+        "nodes": {"H": {"id": "H"}},
+        "adjacency": {"H": []},
+        "hospitals": {
+            "H1": {
+                "id": "H1",
+                "node_id": "H",
+                "total_bays": 1,
+                "physical_occupied": 1,
+                "remaining_treatment_seconds": [60.0],
+            }
+        },
+        "stations": {"S1": {"node_id": "H"}},
+    }
+    sched = (({"id": "INC-1", "spawn_tick": 0, "node_id": "H", "severity": 3, "stabilization_ticks": 1},), ())
+    inc_meta = {"INC-1": {"id": "INC-1", "spawn_tick": 0, "severity": 3}}
+    completed = []
+
+    snap = make_initial_snapshot(map_data, sched)
+    amb = snap["ambulances"][0]
+    amb["state"] = "EN_ROUTE_TO_HOSPITAL"
+    amb["target_hospital_id"] = "H1"
+    amb["target_incident_id"] = "INC-1"
+    amb["remaining_path"] = ["H"]
+    amb["arrive_scene_tick"] = 5
+
+    # Tick 1: Arrives at saturated hospital H1; enters queue wait, caused_er_overflow=True
+    snap = advance_world(snap, [], 30.0, sched, completed, inc_meta)
+    amb = snap["ambulances"][0]
+    assert len(completed) == 0
+    assert amb["caused_er_overflow"] is True
+    assert amb.get("er_queue_wait_s", 0.0) > 0.0
+
+    # Tick 2: Still queued (queue wait decaying)
+    snap = advance_world(snap, [], 30.0, sched, completed, inc_meta)
+    assert len(completed) == 0
+
+    # Ticks 3-5: Queue clears, handover (2 ticks), then completes
+    for _ in range(3):
+        snap = advance_world(snap, [], 30.0, sched, completed, inc_meta)
+
+    assert len(completed) == 1
+    rec = completed[0]
+    assert rec["er_bed_tick"] > 2  # delayed well past tick 2
+    assert rec["caused_er_overflow"] is True
+    assert rec["er_queue_wait_s"] >= 60.0
+
+
+def test_collision_counter_only_on_bumper_turnaround():
+    """G4: REROUTED_COLLAPSE registers 0 collisions; BUMPER_TURNAROUND registers 1."""
+    from src.sim_engine import advance_world, make_initial_snapshot
+
+    map_data = {
+        "nodes": {"0": {"id": "0"}},
+        "adjacency": {"0": []},
+        "hospitals": {},
+        "stations": {"S1": {"node_id": "0"}},
+    }
+    snap = make_initial_snapshot(map_data, ((), ()))
+    amb = snap["ambulances"][0]
+    amb["state"] = "DISPATCHED_TO_SCENE"
+
+    # Action 1: Anticipatory reroute
+    act1 = [
+        {
+            "ambulance_id": amb["id"],
+            "action_type": "REROUTE",
+            "reason_code": "REROUTED_COLLAPSE",
+            "path_to_scene": ["0"],
+        }
+    ]
+    snap = advance_world(snap, act1, 30.0, ((), ()), [], {})
+    assert snap["ambulances"][0]["blocked_link_hits"] == 0
+    assert snap["ambulances"][0]["bumper_collisions"] == 0
+
+    # Action 2: Physical bumper turnaround
+    act2 = [
+        {
+            "ambulance_id": amb["id"],
+            "action_type": "REROUTE",
+            "reason_code": "BUMPER_TURNAROUND",
+            "path_to_scene": ["0"],
+        }
+    ]
+    snap = advance_world(snap, act2, 30.0, ((), ()), [], {})
+    assert snap["ambulances"][0]["blocked_link_hits"] == 1
+    assert snap["ambulances"][0]["bumper_collisions"] == 1
+
+
+def test_seam_snapshot_projection_for_naive():
+    """G5: adapt_snapshot_for_naive projects DISPATCHED_TO_SCENE and EN_ROUTE_TO_HOSPITAL without mutating original."""
+    from src.sim_engine import adapt_snapshot_for_naive, make_initial_snapshot
+
+    map_data = {
+        "nodes": {"A": {"id": "A"}, "B": {"id": "B"}},
+        "adjacency": {"A": [{"to": "B", "edge_id": "A->B", "free_flow_time_s": 10.0}], "B": []},
+        "hospitals": {},
+        "stations": {"S1": {"node_id": "A"}},
+    }
+    snap = make_initial_snapshot(map_data, ((), ()))
+    snap["ambulances"][0]["state"] = "DISPATCHED_TO_SCENE"
+    snap["ambulances"][0]["remaining_path"] = ["A", "B"]
+
+    projected = adapt_snapshot_for_naive(snap)
+    assert projected["ambulances"][0]["state"] == "TO_SCENE"
+    # Original snapshot remains unmutated
+    assert snap["ambulances"][0]["state"] == "DISPATCHED_TO_SCENE"
+

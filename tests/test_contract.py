@@ -479,6 +479,7 @@ def test_canonical_exports():
         "DIVERTED_ER_FULL",
         "REROUTED_COLLAPSE",
         "PREEMPTED_CRITICAL",
+        "BUMPER_TURNAROUND",
     )
     assert SeamSnapshot is dict
     assert DispatchAction is dict
@@ -486,6 +487,7 @@ def test_canonical_exports():
     assert set(schema.__all__) == {
         "ACTION_TYPES",
         "AMBULANCE_STATES",
+        "AMBULANCE_STATE_ALIASES",
         "COLLAPSE_STATES",
         "REASON_CODES",
         "DispatchAction",

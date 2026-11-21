@@ -10,3 +10,4 @@ dist/
 *.log
 data/sim_data.json
 intelliroute-ems-main/
+.planning/

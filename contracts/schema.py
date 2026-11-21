@@ -18,7 +18,14 @@ REASON_CODES = (
     "DIVERTED_ER_FULL",
     "REROUTED_COLLAPSE",
     "PREEMPTED_CRITICAL",
+    "BUMPER_TURNAROUND",
 )
+
+AMBULANCE_STATE_ALIASES = {
+    "TO_SCENE": "DISPATCHED_TO_SCENE",
+    "TO_HOSP": "EN_ROUTE_TO_HOSPITAL",
+    "EN_ROUTE_TO_SCENE": "DISPATCHED_TO_SCENE",
+}
 
 SeamSnapshot = dict
 DispatchAction = dict
@@ -26,6 +33,7 @@ DispatchAction = dict
 __all__ = (
     "ACTION_TYPES",
     "AMBULANCE_STATES",
+    "AMBULANCE_STATE_ALIASES",
     "COLLAPSE_STATES",
     "REASON_CODES",
     "DispatchAction",

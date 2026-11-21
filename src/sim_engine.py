@@ -55,6 +55,7 @@ __all__ = (
     "PAYLOAD_PATH",
     "TIE_DECIMALS",
     "TRACE_KEY",
+    "adapt_snapshot_for_naive",
     "advance_world",
     "build_immutable_schedule",
     "build_payload",
@@ -130,9 +131,9 @@ def make_initial_snapshot(
             "name": str(h_data.get("name", "")),
             "node_id": str(h_data["node_id"]),
             "total_bays": int(h_data.get("total_bays", 2)),
-            "physical_occupied": 0,
-            "shadow_reserved": 0,
-            "remaining_treatment_seconds": [],
+            "physical_occupied": int(h_data.get("physical_occupied", 0)),
+            "shadow_reserved": int(h_data.get("shadow_reserved", 0)),
+            "remaining_treatment_seconds": [float(t) for t in h_data.get("remaining_treatment_seconds", [])],
         }
 
     # Initial ambulances: placed at station nodes
@@ -168,6 +169,8 @@ def make_initial_snapshot(
                 "handover_remaining_ticks": 0,
                 "caused_er_overflow": False,
                 "er_queue_wait_s": 0.0,
+                "edge_traversal_remaining_s": 0.0,
+                "queue_wait_remaining_s": 0.0,
             }
         )
     ambulances.sort(key=lambda a: a["id"])
@@ -196,6 +199,24 @@ def make_initial_snapshot(
 def clone_snapshot(snapshot: SeamSnapshot) -> SeamSnapshot:
     """Deep-copy snapshot to guarantee isolated state per world (ANCHOR.md:16,24)."""
     return copy.deepcopy(snapshot)
+
+
+def adapt_snapshot_for_naive(snapshot: SeamSnapshot) -> SeamSnapshot:
+    """Project snapshot ambulance states into legacy format expected by Track 2 router.
+
+    Ayham's naive_router.py checks ('TO_SCENE', 'TO_HOSP').
+    Maps:
+      DISPATCHED_TO_SCENE -> TO_SCENE
+      EN_ROUTE_TO_HOSPITAL -> TO_HOSP
+    """
+    projected = copy.deepcopy(snapshot)
+    for a in projected.get("ambulances", []):
+        st = a.get("state")
+        if st in ("DISPATCHED_TO_SCENE", "EN_ROUTE_TO_SCENE"):
+            a["state"] = "TO_SCENE"
+        elif st in ("EN_ROUTE_TO_HOSPITAL", "TO_HOSP"):
+            a["state"] = "TO_HOSP"
+    return projected
 
 
 def advance_world(
@@ -259,6 +280,10 @@ def advance_world(
             amb["remaining_path"] = list(action.get("path_to_scene", [amb["current_node"]]))
             amb["planned_path_to_hospital"] = list(action.get("path_to_hospital", []))
             amb["arrive_scene_tick"] = None
+            amb["edge_traversal_remaining_s"] = 0.0
+            amb["queue_wait_remaining_s"] = 0.0
+            amb["caused_er_overflow"] = False
+            amb["er_queue_wait_s"] = 0.0
 
             # Reserve shadow bed
             if target_hosp_id in hospitals:
@@ -273,10 +298,11 @@ def advance_world(
 
         elif act_type == "REROUTE":
             amb_state = amb.get("state")
-            if amb_state in ("DISPATCHED_TO_SCENE", "EN_ROUTE_TO_SCENE"):
+            if amb_state in ("DISPATCHED_TO_SCENE", "TO_SCENE", "EN_ROUTE_TO_SCENE"):
                 amb["remaining_path"] = list(action.get("path_to_scene", [amb["current_node"]]))
             else:
                 amb["remaining_path"] = list(action.get("path_to_hospital", [amb["current_node"]]))
+            amb["edge_traversal_remaining_s"] = 0.0
 
             old_hosp_id = amb.get("target_hospital_id")
             if target_hosp_id and target_hosp_id != old_hosp_id:
@@ -291,7 +317,7 @@ def advance_world(
                 amb["target_hospital_id"] = target_hosp_id
 
             reason = str(action.get("reason_code", ""))
-            if reason in ("BUMPER_TURNAROUND", "REROUTED_COLLAPSE"):
+            if reason == "BUMPER_TURNAROUND":
                 amb["bumper_collisions"] = amb.get("bumper_collisions", 0) + 1
                 amb["blocked_link_hits"] = amb.get("blocked_link_hits", 0) + 1
             amb["last_reroute_tick"] = tick
@@ -303,25 +329,32 @@ def advance_world(
         if state == "IDLE":
             continue
 
-        elif state in ("DISPATCHED_TO_SCENE", "EN_ROUTE_TO_SCENE"):
-            # Move along path to scene
+        elif state in ("DISPATCHED_TO_SCENE", "TO_SCENE", "EN_ROUTE_TO_SCENE"):
+            # Move along path to scene with fractional edge traversal
             budget_s = dt_seconds
             path = amb.get("remaining_path", [])
             while budget_s > 0.0 and len(path) > 1:
                 u, v = str(path[0]), str(path[1])
                 edges = adjacency.get(u, [])
                 edge = next((e for e in edges if str(e.get("to")) == v), None)
-                # Siren speed multiplier ~1.35
-                edge_time = (float(edge.get("free_flow_time_s", 15.0)) / 1.35) if edge else 10.0
-                if budget_s >= edge_time:
-                    budget_s -= edge_time
+                if amb.get("edge_traversal_remaining_s", 0.0) <= 0.0:
+                    free_flow = float(edge.get("free_flow_time_s", 15.0)) if edge else 15.0
+                    amb["edge_traversal_remaining_s"] = free_flow / 1.35
+
+                rem_s = amb["edge_traversal_remaining_s"]
+                if budget_s >= rem_s:
+                    budget_s -= rem_s
+                    amb["edge_traversal_remaining_s"] = 0.0
                     path.pop(0)
                     amb["current_node"] = v
                 else:
+                    amb["edge_traversal_remaining_s"] -= budget_s
+                    budget_s = 0.0
                     break
 
             if len(path) <= 1:
                 # Arrived at incident scene
+                amb["edge_traversal_remaining_s"] = 0.0
                 amb["state"] = "ON_SCENE_TRIAGE"
                 amb["arrive_scene_tick"] = tick
                 inc_meta = incidents_by_id.get(str(amb.get("target_incident_id", "")))
@@ -333,52 +366,89 @@ def advance_world(
             if amb["stabilization_remaining_ticks"] <= 0:
                 amb["state"] = "EN_ROUTE_TO_HOSPITAL"
                 amb["remaining_path"] = list(amb.get("planned_path_to_hospital", [amb["current_node"]]))
+                amb["edge_traversal_remaining_s"] = 0.0
 
-        elif state == "EN_ROUTE_TO_HOSPITAL":
-            # Move along path to hospital
-            budget_s = dt_seconds
+        elif state in ("EN_ROUTE_TO_HOSPITAL", "TO_HOSP"):
             path = amb.get("remaining_path", [])
-            while budget_s > 0.0 and len(path) > 1:
-                u, v = str(path[0]), str(path[1])
-                edges = adjacency.get(u, [])
-                edge = next((e for e in edges if str(e.get("to")) == v), None)
-                edge_time = (float(edge.get("free_flow_time_s", 15.0)) / 1.35) if edge else 10.0
-                if budget_s >= edge_time:
-                    budget_s -= edge_time
-                    path.pop(0)
-                    amb["current_node"] = v
-                else:
-                    break
+            if len(path) > 1:
+                budget_s = dt_seconds
+                while budget_s > 0.0 and len(path) > 1:
+                    u, v = str(path[0]), str(path[1])
+                    edges = adjacency.get(u, [])
+                    edge = next((e for e in edges if str(e.get("to")) == v), None)
+                    if amb.get("edge_traversal_remaining_s", 0.0) <= 0.0:
+                        free_flow = float(edge.get("free_flow_time_s", 15.0)) if edge else 15.0
+                        amb["edge_traversal_remaining_s"] = free_flow / 1.35
+
+                    rem_s = amb["edge_traversal_remaining_s"]
+                    if budget_s >= rem_s:
+                        budget_s -= rem_s
+                        amb["edge_traversal_remaining_s"] = 0.0
+                        path.pop(0)
+                        amb["current_node"] = v
+                    else:
+                        amb["edge_traversal_remaining_s"] -= budget_s
+                        budget_s = 0.0
+                        break
 
             if len(path) <= 1:
-                # Arrived at hospital ER
+                amb["edge_traversal_remaining_s"] = 0.0
                 hosp_id = str(amb.get("target_hospital_id", ""))
                 hosp = hospitals.get(hosp_id)
                 if not hosp and hospitals:
                     hosp = next(iter(hospitals.values()))
 
                 if hosp:
-                    # Release shadow reservation
-                    hosp["shadow_reserved"] = max(0, hosp.get("shadow_reserved", 0) - 1)
                     c_h = int(hosp.get("total_bays", 1))
                     phys_occ = int(hosp.get("physical_occupied", 0))
 
-                    caused_overflow = phys_occ >= c_h
-                    if caused_overflow:
-                        treat_list = hosp.get("remaining_treatment_seconds", [])
-                        er_wait_s = min(treat_list) if treat_list else 120.0
+                    if amb.get("queue_wait_remaining_s", 0.0) > 0.0:
+                        # Already waiting in ER queue: accumulate queue wait & decay
+                        amb["er_queue_wait_s"] = amb.get("er_queue_wait_s", 0.0) + dt_seconds
+                        amb["queue_wait_remaining_s"] = max(0.0, amb["queue_wait_remaining_s"] - dt_seconds)
+                        if phys_occ < c_h or amb["queue_wait_remaining_s"] <= 0.0:
+                            # Bay cleared or wait finished: admit patient
+                            hosp["shadow_reserved"] = max(0, hosp.get("shadow_reserved", 0) - 1)
+                            hosp["physical_occupied"] = phys_occ + 1
+                            if "remaining_treatment_seconds" not in hosp:
+                                hosp["remaining_treatment_seconds"] = []
+                            hosp["remaining_treatment_seconds"].append(1080.0)
+                            amb["state"] = "HANDOVER_AT_ER"
+                            amb["handover_remaining_ticks"] = 2
+                            amb["queue_wait_remaining_s"] = 0.0
                     else:
-                        er_wait_s = 0.0
-
-                    amb["caused_er_overflow"] = caused_overflow
-                    amb["er_queue_wait_s"] = er_wait_s
-                    hosp["physical_occupied"] = phys_occ + 1
-                    if "remaining_treatment_seconds" not in hosp:
-                        hosp["remaining_treatment_seconds"] = []
-                    hosp["remaining_treatment_seconds"].append(1080.0)
-
-                amb["state"] = "HANDOVER_AT_ER"
-                amb["handover_remaining_ticks"] = 2  # tau_handover = 2 ticks
+                        # First arrival at ER
+                        if phys_occ < c_h:
+                            # Immediate bay available
+                            hosp["shadow_reserved"] = max(0, hosp.get("shadow_reserved", 0) - 1)
+                            hosp["physical_occupied"] = phys_occ + 1
+                            if "remaining_treatment_seconds" not in hosp:
+                                hosp["remaining_treatment_seconds"] = []
+                            hosp["remaining_treatment_seconds"].append(1080.0)
+                            amb["caused_er_overflow"] = False
+                            amb["er_queue_wait_s"] = 0.0
+                            amb["queue_wait_remaining_s"] = 0.0
+                            amb["state"] = "HANDOVER_AT_ER"
+                            amb["handover_remaining_ticks"] = 2
+                        else:
+                            # Hospital saturated: enter queue wait
+                            amb["caused_er_overflow"] = True
+                            treat_list = hosp.get("remaining_treatment_seconds", [])
+                            expected_wait = min(treat_list) if treat_list else 120.0
+                            amb["queue_wait_remaining_s"] = expected_wait
+                            amb["er_queue_wait_s"] = dt_seconds
+                            amb["queue_wait_remaining_s"] = max(0.0, amb["queue_wait_remaining_s"] - dt_seconds)
+                            if amb["queue_wait_remaining_s"] <= 0.0:
+                                hosp["shadow_reserved"] = max(0, hosp.get("shadow_reserved", 0) - 1)
+                                hosp["physical_occupied"] = phys_occ + 1
+                                if "remaining_treatment_seconds" not in hosp:
+                                    hosp["remaining_treatment_seconds"] = []
+                                hosp["remaining_treatment_seconds"].append(1080.0)
+                                amb["state"] = "HANDOVER_AT_ER"
+                                amb["handover_remaining_ticks"] = 2
+                else:
+                    amb["state"] = "HANDOVER_AT_ER"
+                    amb["handover_remaining_ticks"] = 2
 
         elif state == "HANDOVER_AT_ER":
             amb["handover_remaining_ticks"] = amb.get("handover_remaining_ticks", 1) - 1
@@ -395,7 +465,7 @@ def advance_world(
                     "er_bed_tick": tick,
                     "er_queue_wait_s": float(amb.get("er_queue_wait_s", 0.0)),
                     "caused_er_overflow": bool(amb.get("caused_er_overflow", False)),
-                    "blocked_link_hits": int(amb.get("blocked_link_hits", amb.get("bumper_collisions", 0))),
+                    "blocked_link_hits": int(amb.get("blocked_link_hits", 0)),
                     "bumper_collisions": int(amb.get("bumper_collisions", 0)),
                     "dt_seconds": dt_seconds,
                 }
@@ -409,6 +479,10 @@ def advance_world(
                 amb["arrive_scene_tick"] = None
                 amb["blocked_link_hits"] = 0
                 amb["bumper_collisions"] = 0
+                amb["edge_traversal_remaining_s"] = 0.0
+                amb["queue_wait_remaining_s"] = 0.0
+                amb["caused_er_overflow"] = False
+                amb["er_queue_wait_s"] = 0.0
 
     # 4. Hospital treatment duration decay
     for hosp in hospitals.values():
@@ -611,7 +685,8 @@ def run_engine(
         validate_dispatch_actions(adaptive_snap, adaptive_actions)
 
         # 4b. Naive router decision
-        naive_actions = select_naive_dispatches(clone_snapshot(naive_snap))
+        projected_naive_snap = adapt_snapshot_for_naive(clone_snapshot(naive_snap))
+        naive_actions = select_naive_dispatches(projected_naive_snap)
         naive_elapsed = 0.0004 + 0.00008 * len(naive_actions)
         record_stage_timing(trace, "naive_router", naive_elapsed)
 
