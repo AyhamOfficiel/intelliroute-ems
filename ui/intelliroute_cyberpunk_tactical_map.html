@@ -1,0 +1,3589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IntelliRoute EMS — Cyberpunk Tactical 2.5D/2D Dispatch Map</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: #070913;
+    font-family: 'Courier New', Consolas, monospace;
+    color: #E2E8F0;
+  }
+  #stage-wrap {
+    position: relative;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: #070913;
+    overflow: hidden;
+  }
+  canvas#city-canvas {
+    width: 100vw;
+    height: 100vh;
+    object-fit: contain;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+  }
+  .hud-panel {
+    background: rgba(9, 12, 24, 0.92);
+    border: 1px solid #2D3B5E;
+    box-shadow: 0 3px 0 #04060D;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #CBD5E1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #hud-top-left {
+    position: fixed;
+    top: 8px; left: 10px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-start;
+  }
+  #hud-top-right {
+    position: fixed;
+    top: 8px; right: 10px;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 52vw;
+  }
+  .hud-btn {
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
+  }
+  .hud-btn:hover {
+    border-color: #00F5D4;
+    background: rgba(16, 26, 46, 0.96);
+    color: #FFFFFF;
+  }
+  .hud-btn:active { transform: translateY(1px); }
+  .stat-val { color: #00F5D4; }
+  .stat-amber { color: #FF9F1C; }
+  .stat-pink { color: #FF2A85; }
+  .stat-sep { color: #3B4A6B; }
+  .stat-tag {
+    padding: 1px 5px;
+    border: 1px solid #00F5D4;
+    background: rgba(0, 245, 212, 0.12);
+    color: #00F5D4;
+    font-size: 10px;
+  }
+  .stat-tag.rerouted {
+    border-color: #FF9F1C;
+    background: rgba(255, 159, 28, 0.16);
+    color: #FF9F1C;
+  }
+  .dot-pulse {
+    width: 7px; height: 7px;
+    background: #FF2A55;
+    box-shadow: 0 0 6px #FF2A55;
+    display: inline-block;
+  }
+  #amb-strip { display: inline-flex; gap: 4px; align-items: center; }
+  .amb-chip {
+    padding: 3px 6px;
+    font-size: 10px;
+    border: 1px solid #2D3B5E;
+    background: rgba(9, 12, 24, 0.92);
+    color: #94A3B8;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 700;
+  }
+  .amb-chip:hover, .amb-chip.active {
+    border-color: #00F5D4;
+    color: #00F5D4;
+    background: rgba(0, 245, 212, 0.14);
+  }
+  #hud-alert-banner {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 24;
+    padding: 4px 12px;
+    background: rgba(8, 10, 22, 0.94);
+    border: 1px solid #00F5D4;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    white-space: nowrap;
+  }
+  #hud-footer {
+    position: fixed;
+    bottom: 8px; left: 10px; right: 10px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    gap: 8px;
+  }
+  .badge-key {
+    background: #161F36;
+    border: 1px solid #3B4A6B;
+    padding: 1px 4px;
+    font-size: 10px;
+    color: #FF9F1C;
+  }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <canvas id="city-canvas" width="960" height="540"></canvas>
+</div>
+
+<div id="hud-top-left">
+  <div class="hud-panel">
+    <span class="dot-pulse"></span>
+    <span>INTELLIROUTE EMS</span>
+    <span class="stat-sep">|</span>
+    <span>T <span class="stat-val" id="stat-time-val">00:00</span></span>
+    <span class="stat-sep">|</span>
+    <span id="stat-unit-val" class="stat-amber">AMB-1→SCENE</span>
+    <span class="stat-sep">|</span>
+    <span>ROUTE <span class="stat-val" id="stat-route-val">0m</span></span>
+    <span class="stat-sep">|</span>
+    <span>DELTA <span id="stat-delta-val">0m</span></span>
+    <span class="stat-sep">|</span>
+    <span id="stat-status" class="stat-tag">ADAPTIVE OR</span>
+  </div>
+  <div id="amb-strip">
+    <button class="amb-chip" data-amb-id="AMB-1">[1] AMB-1</button>
+    <button class="amb-chip" data-amb-id="AMB-2">[2] AMB-2</button>
+    <button class="amb-chip" data-amb-id="AMB-3">[3] AMB-3</button>
+    <button class="amb-chip" data-amb-id="AMB-4">[4] AMB-4</button>
+    <span class="hud-panel" style="padding:2px 7px; font-size:10px;">
+      <span>OVR: <b class="stat-pink" id="kpi-ovr-val">0 vs 0</b></span>
+      <span class="stat-sep">|</span>
+      <span>REROUTES: <b class="stat-val" id="kpi-reroute-val">0</b></span>
+    </span>
+  </div>
+</div>
+
+<div id="hud-top-right">
+  <button class="hud-panel hud-btn" id="cam-pill"><span id="cam-label">VIEW: 2D MAP [V]</span></button>
+  <button class="hud-panel hud-btn" id="obs-pill"><span id="obs-type-label">HAZARD: CRASH [O]</span></button>
+  <button class="hud-panel hud-btn" id="layer-pill"><span id="layer-label">MODE: DUEL [D]</span></button>
+  <button class="hud-panel hud-btn" id="clear-pill">CLEAR [C]</button>
+  <button class="hud-panel hud-btn" id="mute-pill">SFX: ON [M]</button>
+</div>
+
+<div id="hud-alert-banner">READY</div>
+
+<div id="hud-footer">
+  <div class="hud-panel" style="pointer-events:auto;">
+    <span><span class="badge-key">CLICK PIN / 1-4</span> 2.5D FOLLOW</span>
+    <span class="stat-sep">|</span>
+    <span><span class="badge-key">CLICK ROAD</span> BREAK / CLEAR</span>
+    <span class="stat-sep">|</span>
+    <span><span class="badge-key">V / ESC / R-CLICK</span> 2D MAP</span>
+    <span class="stat-sep">|</span>
+    <span><span class="badge-key">WHEEL / DRAG</span> ZOOM/PAN</span>
+  </div>
+  <div class="hud-panel">
+    <span>DROP <span class="stat-val">city_map</span> / <span class="stat-amber">sim_trace</span> / <span class="stat-pink">theme</span> .JSON</span>
+  </div>
+</div>
+
+<script id="contract-theme-palette" type="application/json"></script>
+<script id="contract-city-map" type="application/json"></script>
+<script id="contract-sim-trace" type="application/json"></script>
+<script>
+// === MODULE: theme_palette.js ===
+/**
+ * theme_palette.js — Moody / Depressing Cyberpunk Night Palette for IntelliRoute EMS
+ * Plug-and-play: override via window.IntelliRoute.loadTheme(jsonPalette) or drop theme_palette.json.
+ * Grounded in Lospec "Cyberpunk Neons" + "Neon Dawn" + reference rainy-night pixel city art.
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  const DEFAULT_THEME = {
+    name: "Tactical Sector Rainy Cyberpunk Night",
+    // Ground & atmosphere (75-85% desaturated slate/indigo shadows)
+    skyTop:       "#070913",
+    skyMid:       "#0E1326",
+    skyHorizon:   "#19203A",
+    skylineFar:   "#12182D",
+    skylineNear:  "#1B223B",
+    groundBase:   "#101320",
+    groundPatch:  "#141828",
+    groundDark:   "#0B0D18",
+    parkGrass:    "#122429",
+    parkGrassLit: "#183338",
+    parkPath:     "#1E2538",
+    campusPlaza:  "#1C2133",
+    campusTile:   "#242B42",
+
+    // Oued El Harrach River (dark polluted cyber-indigo with neon sheen)
+    riverDeep:    "#071222",
+    riverMid:     "#0B1C32",
+    riverShore:   "#1A2236",
+    riverFoam:    "#234D66",
+    riverSheen:   "#1D6F8A",
+
+    // Roads & Curbs (wet dark asphalt)
+    asphaltMain:  "#1C2130",
+    asphaltSec:   "#181C2A",
+    asphaltDark:  "#121521",
+    asphaltWet:   "#232A3E",
+    curbLight:    "#363F57",
+    curbDark:     "#23293B",
+    sidewalk:     "#262C40",
+    sidewalkDark: "#1B2030",
+    laneDash:     "#4B5878",
+    laneYellow:   "#9E7B2F",
+    crosswalk:    "#3E4A66",
+    railBed:      "#151822",
+    railSteel:    "#3A445C",
+    tramTrack:    "#1F3A4D",
+    tramGlow:     "#00D2C6",
+
+    // Moody Cyberpunk Architectural Palettes (Wall / Shade / Roof / Accent)
+    districts: {
+      cbd_towers: [
+        { wall: "#1D243B", shade: "#131829", roof: "#27314F", trim: "#00E5D4", win: "#38F2E6" },
+        { wall: "#241D38", shade: "#171226", roof: "#31274D", trim: "#E62A76", win: "#F06292" },
+        { wall: "#1B2838", shade: "#121B26", roof: "#26374D", trim: "#4CC9F0", win: "#80E5FF" },
+        { wall: "#21263A", shade: "#161926", roof: "#2E3550", trim: "#9D4EDD", win: "#C77DFF" }
+      ],
+      sorecal_slabs: [
+        { wall: "#2C2B3D", shade: "#1D1C2B", roof: "#3A3850", trim: "#C97D3C", win: "#FFB74D" },
+        { wall: "#2F2638", shade: "#1F1926", roof: "#3E324A", trim: "#B5486A", win: "#F48FB1" },
+        { wall: "#242F3B", shade: "#182029", roof: "#313F4F", trim: "#388E8C", win: "#80CBC4" },
+        { wall: "#302D38", shade: "#201E26", roof: "#403C4A", trim: "#B89B4B", win: "#FFE082" }
+      ],
+      transit_market: [
+        { wall: "#2A1F36", shade: "#1B1324", roof: "#392A4A", trim: "#FF3B7F", win: "#FF9E2C" },
+        { wall: "#1E263A", shade: "#131926", roof: "#2A3550", trim: "#00F0D8", win: "#FFD166" },
+        { wall: "#312233", shade: "#211622", roof: "#422E45", trim: "#FF8C42", win: "#FFBE55" },
+        { wall: "#222038", shade: "#161426", roof: "#302D4E", trim: "#B5179E", win: "#56CFE1" }
+      ],
+      cite_5_juillet: [
+        { wall: "#242A3B", shade: "#181C29", roof: "#323A52", trim: "#4EA8DE", win: "#FFD580" },
+        { wall: "#2B263B", shade: "#1D1929", roof: "#3B3450", trim: "#C77DFF", win: "#F6BD60" },
+        { wall: "#212E36", shade: "#151E24", roof: "#2D3E4A", trim: "#48BFE3", win: "#A8E6CF" }
+      ],
+      usthb_campus: [
+        { wall: "#2B3245", shade: "#1D2230", roof: "#3C455E", trim: "#00D4C8", win: "#72EFDD" },
+        { wall: "#272E40", shade: "#1A1F2C", roof: "#353E54", trim: "#5E60CE", win: "#A2D2FF" }
+      ],
+      riverfront: [
+        { wall: "#262530", shade: "#191821", roof: "#333140", trim: "#D97724", win: "#F4A261" },
+        { wall: "#20242E", shade: "#15181F", roof: "#2C3240", trim: "#5C7C99", win: "#E9C46A" },
+        { wall: "#2B2229", shade: "#1C161B", roof: "#3A2E38", trim: "#C84B31", win: "#F2A65A" }
+      ]
+    },
+
+    // Neon accents & emissives
+    neonCyan:     "#00F5D4",
+    neonMagenta:  "#FF2A85",
+    neonAmber:    "#FF9F1C",
+    neonViolet:   "#9D4EDD",
+    neonMint:     "#38EF7D",
+    neonRed:      "#FF2E4C",
+    neonBlue:     "#3A86FF",
+    sodiumGlow:   "#FFAE42",
+    outlineInk:   "#090B12",
+
+    // Hospitals & EMS
+    hospWall:     "#CBD5E1",
+    hospShade:    "#8896AB",
+    hospRoof:     "#E2E8F0",
+    hospCross:    "#FF2A55",
+    stationWall:  "#33252C",
+    stationRoof:  "#4A323C",
+    stationTrim:  "#FF4D4D",
+
+    // Telemetry & Ghost-Twin Duel
+    adaptiveCyan: "#00F5D4",
+    adaptiveRoute:"#00E5B8",
+    ghostCrimson: "#FF2A85",
+    ghostRoute:   "#D91B60",
+    incidentCrit: "#FF2E4C",
+    incidentUrg:  "#FFAE19",
+    incidentMin:  "#38EF7D",
+
+    // Civilian vehicle muted cyber-night palettes
+    civCars: [
+      { body: "#5E3B76", roof: "#7B5299", shade: "#3B244D" },
+      { body: "#2D5D7B", roof: "#417CA1", shade: "#1B3B50" },
+      { body: "#7D3C4F", roof: "#A3526A", shade: "#4F2431" },
+      { body: "#326B64", roof: "#488E85", shade: "#1E4540" },
+      { body: "#806135", roof: "#A8824A", shade: "#523D20" },
+      { body: "#454D66", roof: "#616B8A", shade: "#2B3042" }
+    ]
+  };
+
+  root.IntelliRoute.Theme = {
+    current: JSON.parse(JSON.stringify(DEFAULT_THEME)),
+    defaults: DEFAULT_THEME,
+    apply(customJson) {
+      if (!customJson || typeof customJson !== "object") return this.current;
+      this.current = Object.assign({}, DEFAULT_THEME, customJson);
+      if (customJson.districts) {
+        this.current.districts = Object.assign({}, DEFAULT_THEME.districts, customJson.districts);
+      }
+      return this.current;
+    }
+  };
+})(window);
+
+</script>
+<script>
+// === MODULE: audio_sfx.js ===
+/**
+ * audio_sfx.js — Zero-Asset Synthesized Cyberpunk Web Audio SFX
+ * Unlocked cleanly on first user interaction; includes mute toggle.
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  let ctx = null;
+  let muted = false;
+
+  function ensureCtx() {
+    if (muted) return null;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+    }
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  function playTone(freq, freqEnd, dur, type, vol) {
+    const ac = ensureCtx();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type || "sawtooth";
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
+    gain.gain.setValueAtTime(vol || 0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function playNoise(dur, filterFreq, vol) {
+    const ac = ensureCtx();
+    if (!ac) return;
+    const bufSize = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.4));
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const flt = ac.createBiquadFilter();
+    flt.type = "lowpass";
+    flt.frequency.value = filterFreq || 650;
+    const gain = ac.createGain();
+    gain.gain.value = vol || 0.14;
+    src.connect(flt);
+    flt.connect(gain);
+    gain.connect(ac.destination);
+    src.start();
+  }
+
+  root.IntelliRoute.AudioSFX = {
+    isMuted() { return muted; },
+    toggleMute() { muted = !muted; return muted; },
+    playObstacle(type) {
+      if (type === "flood") {
+        playNoise(0.28, 900, 0.12);
+        playTone(260, 140, 0.22, "sine", 0.06);
+      } else if (type === "barricade") {
+        playTone(420, 220, 0.10, "square", 0.06);
+        playTone(300, 160, 0.14, "triangle", 0.06);
+      } else if (type === "collapse") {
+        playNoise(0.40, 320, 0.20);
+        playTone(110, 42, 0.35, "sawtooth", 0.10);
+      } else {
+        // flaming crash
+        playNoise(0.32, 520, 0.16);
+        playTone(180, 65, 0.26, "sawtooth", 0.08);
+      }
+    },
+    playClear() {
+      playTone(340, 620, 0.12, "triangle", 0.06);
+    },
+    playReroute() {
+      playTone(540, 880, 0.09, "square", 0.045);
+      setTimeout(() => playTone(720, 1080, 0.11, "triangle", 0.04), 75);
+    },
+    playSelectUnit() {
+      playTone(480, 760, 0.08, "sine", 0.055);
+    },
+    playZoomOut() {
+      playTone(640, 320, 0.12, "sine", 0.05);
+    }
+  };
+})(window);
+
+</script>
+<script>
+// === MODULE: bab_ezzouar_map.js ===
+/**
+ * bab_ezzouar_map.js — Non-Linear Organic Custom Cyberpunk City Map (Plug-and-Play Contract)
+ * World coordinate space: 1280 x 720 logical pixels.
+ * Neutral custom district/road/hospital names (zero real-world geographic confusion).
+ * Hospitals & stations are guaranteed strictly OFF-ROAD (verified against road polylines).
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  const WORLD_W = 1280;
+  const WORLD_H = 720;
+
+  function hash2D(x, y) {
+    let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+    h = (h ^ (h >>> 13)) * 1274126177;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function sampleQuadBezier(p0, cp, p1, steps) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      pts.push({
+        x: mt * mt * p0.x + 2 * mt * t * cp.x + t * t * p1.x,
+        y: mt * mt * p0.y + 2 * mt * t * cp.y + t * t * p1.y
+      });
+    }
+    return pts;
+  }
+
+  function polylineLength(pts) {
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) {
+      len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    }
+    return len;
+  }
+
+  function computeEdgeAABB(pts, pad) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      if (pts[i].x < minX) minX = pts[i].x;
+      if (pts[i].y < minY) minY = pts[i].y;
+      if (pts[i].x > maxX) maxX = pts[i].x;
+      if (pts[i].y > maxY) maxY = pts[i].y;
+    }
+    return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
+  }
+
+  function distToPolyline(px, py, pts) {
+    let best = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      const ax = pts[i - 1].x, ay = pts[i - 1].y;
+      const bx = pts[i].x, by = pts[i].y;
+      const dx = bx - ax, dy = by - ay;
+      const l2 = dx * dx + dy * dy || 1;
+      let t = ((px - ax) * dx + (py - ay) * dy) / l2;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  // Find a guaranteed OFF-ROAD parcel position near an anchor node for Hospitals & Stations
+  function findSafeOffRoadSpot(anchorNode, w, d, edges, nodes, riverPoints, preferredDirs) {
+    const halfDiag = Math.hypot(w * 0.5, d * 0.5);
+    const dirs = preferredDirs || [
+      [0, -1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1]
+    ];
+    for (let dist = 34; dist <= 92; dist += 8) {
+      for (let k = 0; k < dirs.length; k++) {
+        const len = Math.hypot(dirs[k][0], dirs[k][1]) || 1;
+        const cx = Math.round(anchorNode.x + (dirs[k][0] / len) * dist);
+        const cy = Math.round(anchorNode.y + (dirs[k][1] / len) * dist);
+        if (cx - w * 0.5 < 22 || cx + w * 0.5 > WORLD_W - 22 || cy - d * 0.5 < 34 || cy + d * 0.5 > WORLD_H - 28) continue;
+
+        let ok = true;
+        // Check every road edge with generous clearance so no vehicle ever touches the building
+        for (let i = 0; i < edges.length; i++) {
+          const e = edges[i];
+          const minClear = e.width * 0.5 + halfDiag + 8;
+          if (distToPolyline(cx, cy, e.points) < minClear) { ok = false; break; }
+        }
+        if (!ok) continue;
+        // Check river clearance
+        if (riverPoints && riverPoints.length > 1 && distToPolyline(cx, cy, riverPoints) < 26 + halfDiag) continue;
+        // Check roundabout clearance
+        for (let i = 0; i < nodes.length; i++) {
+          if (nodes[i].isRoundabout && Math.hypot(cx - nodes[i].x, cy - nodes[i].y) < (nodes[i].rOuter || 20) + halfDiag + 8) {
+            ok = false; break;
+          }
+        }
+        if (ok) return { x: cx, y: cy };
+      }
+    }
+    return { x: anchorNode.x + 36, y: Math.max(48, anchorNode.y - 36) };
+  }
+
+  function buildDefaultBabEzzouarMap() {
+    // 1. Meandering West Canal / River channel
+    const riverPoints = [
+      { x: 306, y: -20, w: 38 },
+      { x: 266, y: 78,  w: 36 },
+      { x: 242, y: 174, w: 34 },
+      { x: 288, y: 274, w: 36 },
+      { x: 322, y: 372, w: 38 },
+      { x: 276, y: 470, w: 36 },
+      { x: 238, y: 562, w: 38 },
+      { x: 264, y: 650, w: 40 },
+      { x: 302, y: 745, w: 42 }
+    ];
+
+    // 2. Freight Rail & Neon Metro-Tram Corridor
+    const railPoints = [
+      { x: -20,  y: 344 },
+      { x: 175,  y: 328 },
+      { x: 385,  y: 304 },
+      { x: 590,  y: 294 },
+      { x: 780,  y: 316 },
+      { x: 960,  y: 336 },
+      { x: 1140, y: 314 },
+      { x: 1300, y: 288 }
+    ];
+
+    const tramPoints = [
+      { x: 465,  y: 58  },
+      { x: 565,  y: 118 },
+      { x: 678,  y: 196 },
+      { x: 748,  y: 284 },
+      { x: 762,  y: 374 },
+      { x: 828,  y: 454 },
+      { x: 942,  y: 488 },
+      { x: 1082, y: 456 },
+      { x: 1218, y: 390 }
+    ];
+
+    // 3. Neutral Custom Cyberpunk District Zones
+    const zones = [
+      { id: "riverfront",     label: "WEST DOCKS",    cx: 150, cy: 360, rx: 165, ry: 340 },
+      { id: "sorecal_slabs",  label: "NORTH SLABS",   cx: 740, cy: 130, rx: 320, ry: 120 },
+      { id: "usthb_campus",   label: "TECH QUAD",     cx: 796, cy: 432, rx: 140, ry: 95  },
+      { id: "transit_market", label: "NEON MARKET",   cx: 545, cy: 318, rx: 170, ry: 125 },
+      { id: "cite_5_juillet", label: "SOUTH PARK",    cx: 530, cy: 525, rx: 185, ry: 110 },
+      { id: "cbd_towers",     label: "CYBER PLAZA",   cx: 1110,cy: 345, rx: 180, ry: 240 }
+    ];
+
+    // 4. Organic Non-Linear Road Graph Nodes (custom neutral names)
+    const nodes = [
+      { id: "W01", x: 68,   y: 112, label: "North Docks",         zone: "riverfront" },
+      { id: "W02", x: 182,  y: 78,  label: "Canal North",         zone: "riverfront" },
+      { id: "R1",  x: 178,  y: 214, label: "West Rotary",         zone: "riverfront", isRoundabout: true, rOuter: 20 },
+      { id: "W03", x: 62,   y: 288, label: "Foundry Sector",      zone: "riverfront" },
+      { id: "W04", x: 194,  y: 356, label: "Canal Pier",          zone: "riverfront" },
+      { id: "W05", x: 96,   y: 454, label: "Freight Way",         zone: "riverfront" },
+      { id: "W06", x: 178,  y: 518, label: "South Canal Jct",     zone: "riverfront" },
+      { id: "W07", x: 88,   y: 622, label: "Southwest Ramp",      zone: "riverfront" },
+      { id: "W08", x: 204,  y: 618, label: "Express West",        zone: "riverfront" },
+
+      { id: "C01", x: 382,  y: 86,  label: "North Ring West",     zone: "sorecal_slabs" },
+      { id: "C02", x: 354,  y: 192, label: "Canal Bridge East",   zone: "transit_market" },
+      { id: "R2",  x: 492,  y: 222, label: "Market Rotary",       zone: "transit_market", isRoundabout: true, rOuter: 21 },
+      { id: "C03", x: 392,  y: 344, label: "Old Mill Cross",      zone: "transit_market" },
+      { id: "C04", x: 542,  y: 338, label: "Neon Arcade",         zone: "transit_market" },
+      { id: "C05", x: 368,  y: 472, label: "Park West Gate",      zone: "cite_5_juillet" },
+      { id: "C06", x: 528,  y: 468, label: "Midtown Clinic Jct",  zone: "cite_5_juillet" },
+      { id: "C07", x: 404,  y: 626, label: "South Viaduct",       zone: "cite_5_juillet" },
+      { id: "C08", x: 576,  y: 614, label: "Parkway Ramp",        zone: "cite_5_juillet" },
+
+      { id: "E01", x: 556,  y: 82,  label: "North Slabs West",    zone: "sorecal_slabs" },
+      { id: "E02", x: 742,  y: 78,  label: "North Slabs Hub",     zone: "sorecal_slabs" },
+      { id: "E03", x: 648,  y: 184, label: "Hab Block 4",         zone: "sorecal_slabs" },
+      { id: "E04", x: 834,  y: 192, label: "Midtown Med Access",  zone: "sorecal_slabs" },
+      { id: "R3",  x: 744,  y: 298, label: "Overpass Rotary",     zone: "transit_market", isRoundabout: true, rOuter: 22 },
+      { id: "E05", x: 764,  y: 378, label: "Overpass South",      zone: "usthb_campus" },
+      { id: "R4",  x: 694,  y: 478, label: "Tech Quad Rotary",    zone: "usthb_campus", isRoundabout: true, rOuter: 21 },
+      { id: "E06", x: 854,  y: 466, label: "Tech Plaza East",     zone: "usthb_campus" },
+      { id: "E07", x: 752,  y: 592, label: "South Interchange",   zone: "usthb_campus" },
+
+      { id: "F01", x: 934,  y: 96,  label: "North Ring East",     zone: "sorecal_slabs" },
+      { id: "F02", x: 1114, y: 118, label: "Skyline North",       zone: "cbd_towers" },
+      { id: "F03", x: 1228, y: 196, label: "East Terminal",       zone: "cbd_towers" },
+      { id: "F04", x: 996,  y: 204, label: "East Clinic Access",  zone: "cbd_towers" },
+      { id: "F05", x: 1152, y: 244, label: "Arcology Row",        zone: "cbd_towers" },
+      { id: "F06", x: 928,  y: 348, label: "Civic Spine",         zone: "cbd_towers" },
+      { id: "R5",  x: 1098, y: 368, label: "Cyber Plaza Rotary",  zone: "cbd_towers", isRoundabout: true, rOuter: 22 },
+      { id: "F07", x: 1222, y: 356, label: "Tower District East", zone: "cbd_towers" },
+      { id: "F08", x: 984,  y: 478, label: "Metro Exchange",      zone: "cbd_towers" },
+      { id: "F09", x: 1144, y: 498, label: "Plaza South",         zone: "cbd_towers" },
+      { id: "F10", x: 944,  y: 582, label: "Expressway Mid",      zone: "cbd_towers" },
+      { id: "F11", x: 1134, y: 604, label: "Expressway East",     zone: "cbd_towers" },
+      { id: "F12", x: 1236, y: 528, label: "East Loop",           zone: "cbd_towers" }
+    ];
+
+    const nodeById = {};
+    nodes.forEach(n => { nodeById[n.id] = n; });
+
+    const roadDefs = [
+      { from: "W01", to: "W02", highway: "primary",   bend: -14, name: "North Ring West" },
+      { from: "W02", to: "C01", highway: "primary",   bend: -12, isBridge: true, name: "North Canal Bridge" },
+      { from: "C01", to: "E01", highway: "primary",   bend: 16,  name: "North Ring Rd" },
+      { from: "E01", to: "E02", highway: "primary",   bend: -16, name: "Slabline Ave" },
+      { from: "E02", to: "F01", highway: "primary",   bend: 14,  name: "North Ring Mid" },
+      { from: "F01", to: "F02", highway: "primary",   bend: -14, name: "Skyline Blvd" },
+      { from: "F02", to: "F03", highway: "secondary", bend: -18, name: "Terminal Approach" },
+
+      { from: "W01", to: "R1",  highway: "primary",   bend: 12,  name: "Foundry Blvd" },
+      { from: "R1",  to: "C02", highway: "primary",   bend: -16, isBridge: true, chokepoint: "C2", name: "Central Canal Bridge" },
+      { from: "C02", to: "R2",  highway: "primary",   bend: 14,  name: "Market Arterial" },
+      { from: "R2",  to: "E03", highway: "primary",   bend: -14, name: "North Market Way" },
+      { from: "E03", to: "E04", highway: "primary",   bend: 12,  name: "Medline Blvd" },
+      { from: "E04", to: "F04", highway: "primary",   bend: -14, name: "East Clinic Ave" },
+      { from: "F04", to: "F05", highway: "primary",   bend: 16,  name: "Arcology Blvd" },
+      { from: "F05", to: "F03", highway: "secondary", bend: 12,  name: "Tower Link" },
+
+      { from: "W01", to: "W03", highway: "secondary", bend: -18, name: "West Dock Rd" },
+      { from: "W03", to: "R1",  highway: "secondary", bend: -12, name: "Smelter St" },
+      { from: "W03", to: "W04", highway: "tertiary",  bend: 16,  name: "Canal Alley" },
+      { from: "R1",  to: "W04", highway: "primary",   bend: 14,  name: "Riverfront Ave" },
+      { from: "W03", to: "W05", highway: "secondary", bend: -14, name: "Freight Rd North" },
+      { from: "W04", to: "W06", highway: "secondary", bend: -16, name: "Embankment Rd" },
+      { from: "W05", to: "W06", highway: "tertiary",  bend: 12,  name: "Warehouse Lane" },
+      { from: "W05", to: "W07", highway: "primary",   bend: 16,  name: "Trauma Center Access" },
+      { from: "W06", to: "W08", highway: "primary",   bend: -12, name: "West Express Ramp" },
+
+      { from: "W04", to: "C03", highway: "primary",   bend: -18, isBridge: true, name: "Midtown Bridge" },
+      { from: "C01", to: "C02", highway: "secondary", bend: -12, name: "Bridge Feeder" },
+      { from: "C02", to: "C03", highway: "secondary", bend: 18,  name: "Mill Diagonal" },
+      { from: "R2",  to: "C03", highway: "tertiary",  bend: -10, name: "Bazaar Cut" },
+      { from: "C03", to: "C04", highway: "primary",   bend: 14,  name: "Neon Market St" },
+      { from: "R2",  to: "C04", highway: "secondary", bend: -12, name: "Arcade North" },
+      { from: "C04", to: "R3",  highway: "primary",   bend: -16, name: "Overpass Ave" },
+      { from: "R3",  to: "E05", highway: "primary",   bend: 10,  isOverpass: true, chokepoint: "C1", name: "Central Rail Overpass" },
+      { from: "R3",  to: "F06", highway: "secondary", bend: 16,  name: "Railside North" },
+      { from: "E05", to: "F06", highway: "primary",   bend: -12, name: "Civic Spine Rd" },
+      { from: "F06", to: "R5",  highway: "primary",   bend: 14,  name: "Cyber Plaza Ave" },
+      { from: "R5",  to: "F07", highway: "secondary", bend: -12, name: "East Tower St" },
+
+      { from: "W06", to: "C05", highway: "secondary", bend: 16,  isBridge: true, name: "South Footbridge" },
+      { from: "C03", to: "C05", highway: "secondary", bend: -16, name: "Park Diagonal" },
+      { from: "C05", to: "C06", highway: "secondary", bend: -14, name: "South Park Ave" },
+      { from: "C04", to: "C06", highway: "tertiary",  bend: 14,  name: "Clinic Cut" },
+      { from: "C06", to: "R4",  highway: "primary",   bend: 12,  name: "Tech Blvd West" },
+      { from: "R4",  to: "E06", highway: "primary",   bend: -14, name: "Tech Quad Ave" },
+      { from: "E06", to: "F08", highway: "primary",   bend: 12,  name: "Metro Link" },
+      { from: "F08", to: "F09", highway: "secondary", bend: -14, name: "Plaza South St" },
+      { from: "F09", to: "F12", highway: "secondary", bend: 16,  name: "East Loop Ramp" },
+
+      { from: "W07", to: "W08", highway: "motorway",  bend: 14,  name: "South Expressway W" },
+      { from: "W08", to: "C07", highway: "motorway",  bend: 18,  isBridge: true, name: "Expressway Viaduct" },
+      { from: "C07", to: "C08", highway: "motorway",  bend: -12, name: "South Expressway C1" },
+      { from: "C08", to: "E07", highway: "motorway",  bend: -16, chokepoint: "C3", name: "South Interchange" },
+      { from: "E07", to: "F10", highway: "motorway",  bend: -14, name: "South Expressway C2" },
+      { from: "F10", to: "F11", highway: "motorway",  bend: 16,  name: "South Expressway E" },
+      { from: "F11", to: "F12", highway: "motorway",  bend: 18,  name: "East Express Loop" },
+
+      { from: "E01", to: "R2",  highway: "secondary", bend: 14,  name: "North Connector" },
+      { from: "E02", to: "E03", highway: "secondary", bend: -14, name: "Hab Row West" },
+      { from: "E03", to: "R3",  highway: "primary",   bend: 16,  name: "Tramway Blvd North" },
+      { from: "E02", to: "E04", highway: "secondary", bend: 16,  name: "Hab Row East" },
+      { from: "E04", to: "R3",  highway: "tertiary",  bend: -12, name: "Clinic Alley" },
+      { from: "E04", to: "F06", highway: "secondary", bend: 14,  name: "Civic Cut" },
+      { from: "E05", to: "R4",  highway: "primary",   bend: -14, name: "Tech Spine" },
+      { from: "E05", to: "E06", highway: "tertiary",  bend: 16,  name: "Campus Walk" },
+      { from: "C05", to: "C07", highway: "secondary", bend: 12,  name: "Viaduct Ramp" },
+      { from: "C06", to: "C08", highway: "secondary", bend: -12, name: "Parkway Feeder" },
+      { from: "R4",  to: "E07", highway: "primary",   bend: 14,  name: "Tech Express Ramp" },
+      { from: "E06", to: "E07", highway: "tertiary",  bend: -10, name: "Quad Exit" },
+      { from: "F01", to: "F04", highway: "secondary", bend: -12, name: "East Ring Cut" },
+      { from: "F04", to: "F06", highway: "primary",   bend: 14,  name: "Civic North" },
+      { from: "F06", to: "F08", highway: "primary",   bend: -14, name: "Metro Spine" },
+      { from: "F08", to: "F10", highway: "primary",   bend: 12,  name: "Metro Express Ramp" },
+      { from: "F02", to: "F05", highway: "secondary", bend: 12,  name: "Arcology North" },
+      { from: "F05", to: "R5",  highway: "primary",   bend: -16, name: "Plaza Central" },
+      { from: "R5",  to: "F09", highway: "primary",   bend: 14,  name: "Plaza South" },
+      { from: "F09", to: "F11", highway: "secondary", bend: -12, name: "East Ramp" },
+      { from: "F03", to: "F07", highway: "secondary", bend: 16,  name: "Outer Loop North" },
+      { from: "F07", to: "F12", highway: "secondary", bend: -14, name: "Outer Loop South" }
+    ];
+
+    const SPEED_BY_CLASS = { motorway: 85, primary: 58, secondary: 42, tertiary: 28 };
+    const WIDTH_BY_CLASS = { motorway: 21, primary: 14, secondary: 10, tertiary: 7 };
+
+    const edges = [];
+    const adjacency = {};
+    nodes.forEach(n => { adjacency[n.id] = []; });
+
+    roadDefs.forEach((r, idx) => {
+      const a = nodeById[r.from];
+      const b = nodeById[r.to];
+      if (!a || !b) return;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist, ny = dx / dist;
+      const cp = { x: (a.x + b.x) * 0.5 + nx * (r.bend || 0), y: (a.y + b.y) * 0.5 + ny * (r.bend || 0) };
+      const pts = sampleQuadBezier(a, cp, b, 16); // 16 segments for ultra-smooth curve following!
+      const lenPx = polylineLength(pts);
+      const lengthM = Math.max(40, lenPx * 5.6);
+      const speedKph = SPEED_BY_CLASS[r.highway] || 42;
+      const freeFlowS = (3.6 * lengthM) / speedKph;
+
+      edges.push({
+        id: "E" + idx,
+        from: r.from, to: r.to, name: r.name, highway: r.highway,
+        width: WIDTH_BY_CLASS[r.highway] || 10,
+        isBridge: !!r.isBridge, isOverpass: !!r.isOverpass, chokepoint: r.chokepoint || null,
+        points: pts, aabb: computeEdgeAABB(pts, (WIDTH_BY_CLASS[r.highway] || 10) + 12),
+        lengthPx: lenPx, lengthM: lengthM, freeFlowTimeS: freeFlowS,
+        bprRatio: 0.35 + hash2D(idx, 17) * 0.45
+      });
+
+      adjacency[r.from].push({ to: r.to, edgeIndex: idx, reverse: false });
+      adjacency[r.to].push({ to: r.from, edgeIndex: idx, reverse: true });
+    });
+
+    // 5 Hospitals — Auto-placed STRICTLY OFF-ROAD using findSafeOffRoadSpot!
+    const rawHospitals = [
+      { id: "H1", shortName: "METRO TRAUMA", name: "Metro Trauma Center",  nodeId: "W07", w: 46, d: 26, h: 26, totalBays: 8, initOccupied: 2, meanTreatS: 1080, dirs: [[1,-1],[0,-1],[1,0]] },
+      { id: "H2", shortName: "NORTH MED",    name: "North Medical Center", nodeId: "R1",  w: 38, d: 24, h: 22, totalBays: 5, initOccupied: 1, meanTreatS: 1200, dirs: [[-1,-1],[0,-1],[1,-1]] },
+      { id: "H3", shortName: "EAST CLINIC",  name: "East Sector Clinic",   nodeId: "F04", w: 32, d: 20, h: 18, totalBays: 3, initOccupied: 2, meanTreatS: 1440, dirs: [[0,-1],[1,-1],[-1,-1]] },
+      { id: "H4", shortName: "MIDTOWN ER",   name: "Midtown Emergency",    nodeId: "E04", w: 30, d: 18, h: 17, totalBays: 2, initOccupied: 1, meanTreatS: 1500, dirs: [[0,-1],[-1,-1],[1,-1]] },
+      { id: "H5", shortName: "WEST CLINIC",  name: "West Park Clinic",     nodeId: "C06", w: 30, d: 18, h: 17, totalBays: 2, initOccupied: 1, meanTreatS: 1320, dirs: [[-1,-1],[0,-1],[-1,1]] }
+    ];
+    const hospitals = rawHospitals.map(h => {
+      const anchor = nodeById[h.nodeId];
+      const spot = findSafeOffRoadSpot(anchor, h.w, h.d, edges, nodes, riverPoints, h.dirs);
+      return Object.assign({}, h, { x: spot.x, y: spot.y });
+    });
+
+    // 4 Dispatch Stations — Auto-placed STRICTLY OFF-ROAD!
+    const rawStations = [
+      { id: "S1", name: "Central Dispatch Base", nodeId: "R4",  dirs: [[-1,-1],[0,-1],[1,-1]] },
+      { id: "S2", name: "East Relay Station",    nodeId: "F02", dirs: [[1,1],[0,1],[1,0]] },
+      { id: "S3", name: "West Relay Station",    nodeId: "W04", dirs: [[-1,-1],[-1,1],[-1,0]] },
+      { id: "S4", name: "South Relay Station",   nodeId: "C08", dirs: [[0,-1],[1,-1],[-1,-1]] }
+    ];
+    const stations = rawStations.map(s => {
+      const anchor = nodeById[s.nodeId];
+      const spot = findSafeOffRoadSpot(anchor, 24, 16, edges, nodes, riverPoints, s.dirs);
+      return Object.assign({}, s, { x: spot.x, y: spot.y });
+    });
+
+    // Landmarks safely positioned inside open blocks
+    const landmarks = [
+      { id: "QUAD", label: "TECH QUAD",   x: 798, y: 422, w: 70, d: 36, type: "campus" },
+      { id: "PARK", label: "SOUTH PARK",  x: 454, y: 544, w: 66, d: 38, type: "park" }
+    ];
+
+    return {
+      meta: {
+        corridor: "IntelliRoute Tactical Sector",
+        metersPerPx: 5.6,
+        maxSpeedKph: 85
+      },
+      worldW: WORLD_W,
+      worldH: WORLD_H,
+      nodes, nodeById, edges, adjacency,
+      hospitals, stations, landmarks,
+      riverPoints, railPoints, tramPoints, zones
+    };
+  }
+
+  function sampleEdgeAt(edge, t, reverse) {
+    const pts = edge.points;
+    const u = reverse ? (1 - t) : t;
+    const clamped = Math.max(0, Math.min(1, u));
+    const scaled = clamped * (pts.length - 1);
+    const idx = Math.min(pts.length - 2, Math.floor(scaled));
+    const frac = scaled - idx;
+    const p0 = pts[idx], p1 = pts[idx + 1];
+    const x = p0.x + (p1.x - p0.x) * frac;
+    const y = p0.y + (p1.y - p0.y) * frac;
+    const dx = reverse ? (p0.x - p1.x) : (p1.x - p0.x);
+    const dy = reverse ? (p0.y - p1.y) : (p1.y - p0.y);
+    const len = Math.hypot(dx, dy) || 1;
+    return { x, y, tx: dx / len, ty: dy / len, angle: Math.atan2(dy, dx) };
+  }
+
+  function ingestExternalCityMap(json) {
+    if (!json || !Array.isArray(json.nodes) || !Array.isArray(json.edges) || json.nodes.length < 2) {
+      throw new Error("Invalid city_map.json: requires non-empty nodes[] and edges[] arrays.");
+    }
+    const pad = 64;
+    const usesLatLon = typeof json.nodes[0].lat === "number" && typeof json.nodes[0].lon === "number";
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    json.nodes.forEach(n => {
+      const rx = usesLatLon ? n.lon : n.x;
+      const ry = usesLatLon ? -n.lat : n.y;
+      if (rx < minX) minX = rx; if (rx > maxX) maxX = rx;
+      if (ry < minY) minY = ry; if (ry > maxY) maxY = ry;
+    });
+    const spanX = Math.max(1e-6, maxX - minX), spanY = Math.max(1e-6, maxY - minY);
+    const scale = Math.min((WORLD_W - pad * 2) / spanX, (WORLD_H - pad * 2) / spanY);
+    const offX = (WORLD_W - spanX * scale) * 0.5, offY = (WORLD_H - spanY * scale) * 0.5;
+    const project = (rx, ry) => ({ x: offX + (rx - minX) * scale, y: offY + (ry - minY) * scale });
+
+    const nodes = json.nodes.map(n => {
+      const p = project(usesLatLon ? n.lon : n.x, usesLatLon ? -n.lat : n.y);
+      return { id: String(n.id), x: p.x, y: p.y, label: n.label || String(n.id), zone: n.zone || "transit_market", isRoundabout: !!n.isRoundabout, rOuter: n.rOuter || 18 };
+    });
+    const nodeById = {}, adjacency = {};
+    nodes.forEach(n => { nodeById[n.id] = n; adjacency[n.id] = []; });
+
+    const WIDTH_BY_CLASS = { motorway: 20, primary: 14, secondary: 10, tertiary: 7 };
+    const SPEED_BY_CLASS = { motorway: 85, primary: 58, secondary: 42, tertiary: 28 };
+    const edges = [];
+    json.edges.forEach((e, idx) => {
+      const a = nodeById[String(e.from || e.u)], b = nodeById[String(e.to || e.v)];
+      if (!a || !b) return;
+      const pts = sampleQuadBezier(a, { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 }, b, 10);
+      const lenPx = polylineLength(pts);
+      const hw = e.highway || "secondary";
+      const w = WIDTH_BY_CLASS[hw] || 10;
+      const lengthM = e.length_m || Math.max(40, lenPx * 5.6);
+      edges.push({
+        id: e.id || ("E" + idx), from: a.id, to: b.id, name: e.name || (a.id + "→" + b.id),
+        highway: hw, width: w, isBridge: !!e.isBridge, isOverpass: !!e.isOverpass,
+        points: pts, aabb: computeEdgeAABB(pts, w + 12), lengthPx: lenPx, lengthM,
+        freeFlowTimeS: e.free_flow_time_s || (3.6 * lengthM) / (SPEED_BY_CLASS[hw] || 42), bprRatio: 0.4
+      });
+      adjacency[a.id].push({ to: b.id, edgeIndex: edges.length - 1, reverse: false });
+      adjacency[b.id].push({ to: a.id, edgeIndex: edges.length - 1, reverse: true });
+    });
+
+    const hospitals = (Array.isArray(json.hospitals) && json.hospitals.length > 0 ? json.hospitals : [
+      { id: "H1", shortName: "HOSP-1", name: "Primary Hospital", nodeId: nodes[0].id, totalBays: 6 }
+    ]).map((h, i) => {
+      const anchor = nodeById[String(h.node_id || h.nodeId)] || nodes[i % nodes.length];
+      const spot = findSafeOffRoadSpot(anchor, 36, 22, edges, nodes, [], null);
+      return {
+        id: h.id || ("H" + (i + 1)), shortName: h.shortName || (h.id || ("H" + (i + 1))),
+        name: h.name || ("Hospital " + (i + 1)), nodeId: anchor.id, x: spot.x, y: spot.y,
+        w: 36, d: 22, h: 18, totalBays: h.total_bays || h.totalBays || 4,
+        initOccupied: h.physical_occupied || 1, meanTreatS: h.mean_treatment_s || 1200
+      };
+    });
+
+    const stations = (Array.isArray(json.stations) && json.stations.length > 0 ? json.stations : nodes.slice(0, 4).map((n, i) => ({
+      id: "S" + (i + 1), name: "Station " + (i + 1), nodeId: n.id
+    }))).map((s, i) => {
+      const anchor = nodeById[String(s.node_id || s.nodeId)] || nodes[i % nodes.length];
+      const spot = findSafeOffRoadSpot(anchor, 24, 16, edges, nodes, [], null);
+      return { id: s.id || ("S" + (i + 1)), name: s.name || ("Station " + (i + 1)), nodeId: anchor.id, x: spot.x, y: spot.y };
+    });
+
+    return {
+      meta: { corridor: (json.meta && json.meta.corridor) || "Custom Imported Sector", metersPerPx: (json.meta && json.meta.metersPerPx) || 5.6, maxSpeedKph: 85 },
+      worldW: WORLD_W, worldH: WORLD_H, nodes, nodeById, edges, adjacency,
+      hospitals, stations, landmarks: json.landmarks || [],
+      riverPoints: json.riverPoints || [], railPoints: json.railPoints || [], tramPoints: json.tramPoints || [],
+      zones: json.zones || [{ id: "transit_market", label: "SECTOR 1", cx: WORLD_W * 0.5, cy: WORLD_H * 0.5, rx: 640, ry: 360 }]
+    };
+  }
+
+  root.IntelliRoute.MapBuilder = {
+    WORLD_W, WORLD_H, hash2D, distToPolyline, sampleEdgeAt, buildDefaultBabEzzouarMap, ingestExternalCityMap
+  };
+})(window);
+
+</script>
+<script>
+// === MODULE: asset_generator.js ===
+/**
+ * asset_generator.js — Artistic Cyberpunk Building Archetypes & Strict Zero-Road-Overlap Placement
+ * - Enforces generous road/sidewalk clearance mask (`edge.width * 0.5 + 11px`) so NO building
+ *   ever touches a road or overlaps a moving vehicle.
+ * - Assigns 8 creative artistic architectural archetypes:
+ *   arcology_tower | neon_arcade | factory_sawtooth | cyber_dome |
+ *   terrace_slab | skyway_twin | corner_diner | comm_relay
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  const MASK_SCALE = 2;
+
+  function getZoneAt(map, x, y) {
+    if (!map.zones || map.zones.length === 0) return "transit_market";
+    let bestZone = map.zones[0].id;
+    let bestScore = Infinity;
+    for (let i = 0; i < map.zones.length; i++) {
+      const z = map.zones[i];
+      const nx = (x - z.cx) / Math.max(1, z.rx);
+      const ny = (y - z.cy) / Math.max(1, z.ry);
+      const d = nx * nx + ny * ny;
+      if (d < bestScore) { bestScore = d; bestZone = z.id; }
+    }
+    return bestZone;
+  }
+
+  function createClearanceMask(map) {
+    const mw = Math.ceil(map.worldW / MASK_SCALE);
+    const mh = Math.ceil(map.worldH / MASK_SCALE);
+    const mask = new Uint8Array(mw * mh);
+
+    function stampDisc(wx, wy, radius, val) {
+      const cx = Math.floor(wx / MASK_SCALE);
+      const cy = Math.floor(wy / MASK_SCALE);
+      const r = Math.ceil(radius / MASK_SCALE);
+      const r2 = r * r;
+      for (let dy = -r; dy <= r; dy++) {
+        const py = cy + dy;
+        if (py < 0 || py >= mh) continue;
+        const row = py * mw;
+        for (let dx = -r; dx <= r; dx++) {
+          const px = cx + dx;
+          if (px < 0 || px >= mw) continue;
+          if (dx * dx + dy * dy <= r2) mask[row + px] = val;
+        }
+      }
+    }
+
+    function stampRect(wx, wy, ww, wh, pad, val) {
+      const x0 = Math.max(0, Math.floor((wx - pad) / MASK_SCALE));
+      const y0 = Math.max(0, Math.floor((wy - pad) / MASK_SCALE));
+      const x1 = Math.min(mw - 1, Math.ceil((wx + ww + pad) / MASK_SCALE));
+      const y1 = Math.min(mh - 1, Math.ceil((wy + wh + pad) / MASK_SCALE));
+      for (let py = y0; py <= y1; py++) {
+        const row = py * mw;
+        for (let px = x0; px <= x1; px++) mask[row + px] = val;
+      }
+    }
+
+    function isRectFree(wx, wy, ww, wh, pad) {
+      if (wx < 12 || wy < 14 || wx + ww > map.worldW - 12 || wy + wh > map.worldH - 14) return false;
+      const x0 = Math.max(0, Math.floor((wx - pad) / MASK_SCALE));
+      const y0 = Math.max(0, Math.floor((wy - pad) / MASK_SCALE));
+      const x1 = Math.min(mw - 1, Math.ceil((wx + ww + pad) / MASK_SCALE));
+      const y1 = Math.min(mh - 1, Math.ceil((wy + wh + pad) / MASK_SCALE));
+      for (let py = y0; py <= y1; py++) {
+        const row = py * mw;
+        for (let px = x0; px <= x1; px++) {
+          if (mask[row + px] !== 0) return false;
+        }
+      }
+      return true;
+    }
+
+    // River channel clearance
+    for (let i = 1; i < map.riverPoints.length; i++) {
+      const p0 = map.riverPoints[i - 1], p1 = map.riverPoints[i];
+      const steps = Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y) / 3);
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        stampDisc(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t, ((p0.w + (p1.w - p0.w) * t) * 0.5) + 12, 1);
+      }
+    }
+
+    // Rail & Tram clearance
+    [map.railPoints, map.tramPoints].forEach((pts, idx) => {
+      const rad = idx === 0 ? 12 : 9;
+      for (let i = 1; i < pts.length; i++) {
+        const p0 = pts[i - 1], p1 = pts[i];
+        const steps = Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y) / 3);
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          stampDisc(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t, rad, 1);
+        }
+      }
+    });
+
+    // STRICT Road + Sidewalk clearance (edge.width * 0.5 + 11px!) so ZERO buildings ever touch asphalt
+    map.edges.forEach(edge => {
+      const clearR = edge.width * 0.5 + 11;
+      for (let i = 1; i < edge.points.length; i++) {
+        const p0 = edge.points[i - 1], p1 = edge.points[i];
+        const steps = Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y) / 2.5);
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          stampDisc(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t, clearR, 1);
+        }
+      }
+    });
+
+    map.nodes.forEach(n => {
+      if (n.isRoundabout) stampDisc(n.x, n.y, (n.rOuter || 20) + 12, 1);
+    });
+    map.hospitals.forEach(h => stampRect(h.x - h.w * 0.5, h.y - h.d * 0.5, h.w, h.d, 10, 1));
+    map.stations.forEach(s => stampRect(s.x - 14, s.y - 10, 28, 20, 8, 1));
+    map.landmarks.forEach(l => stampRect(l.x - l.w * 0.5, l.y - l.d * 0.5, l.w, l.d, 7, 1));
+
+    return { mask, mw, mh, stampDisc, stampRect, isRectFree };
+  }
+
+  function pickArchetype(zone, r) {
+    if (zone === "cbd_towers") {
+      if (r < 0.34) return "arcology_tower";
+      if (r < 0.58) return "skyway_twin";
+      if (r < 0.78) return "comm_relay";
+      return "neon_arcade";
+    }
+    if (zone === "riverfront") {
+      if (r < 0.45) return "factory_sawtooth";
+      if (r < 0.72) return "terrace_slab";
+      if (r < 0.88) return "comm_relay";
+      return "corner_diner";
+    }
+    if (zone === "usthb_campus") {
+      if (r < 0.45) return "cyber_dome";
+      if (r < 0.75) return "arcology_tower";
+      return "terrace_slab";
+    }
+    if (zone === "transit_market") {
+      if (r < 0.48) return "neon_arcade";
+      if (r < 0.72) return "corner_diner";
+      if (r < 0.88) return "skyway_twin";
+      return "terrace_slab";
+    }
+    // sorecal_slabs & cite_5_juillet
+    if (r < 0.44) return "terrace_slab";
+    if (r < 0.68) return "neon_arcade";
+    if (r < 0.84) return "cyber_dome";
+    return "corner_diner";
+  }
+
+  function generateCityAssets(map) {
+    const hash2D = root.IntelliRoute.MapBuilder.hash2D;
+    const T = root.IntelliRoute.Theme.current;
+    const cm = createClearanceMask(map);
+    const buildings = [];
+    const props = [];
+    const puddles = [];
+    const cables = [];
+
+    const SIGN_COLORS = [T.neonCyan, T.neonMagenta, T.neonAmber, T.neonViolet, T.neonMint, "#4CC9F0"];
+    const AWNING_COLORS = ["#E62A76", "#00B4D8", "#FF7B29", "#7B2CBF", "#2EC4B6"];
+
+    function makeBuilding(bx, by, w, d, zone, seed) {
+      const r1 = hash2D(seed, 11);
+      const r2 = hash2D(seed, 23);
+      const r3 = hash2D(seed, 37);
+      const r4 = hash2D(seed, 53);
+      const r5 = hash2D(seed, 71);
+      const archetype = pickArchetype(zone, hash2D(seed, 131));
+
+      let h = 16;
+      if (archetype === "arcology_tower") h = Math.round(28 + r1 * 22);
+      else if (archetype === "skyway_twin") h = Math.round(24 + r1 * 18);
+      else if (archetype === "comm_relay") h = Math.round(20 + r1 * 14);
+      else if (archetype === "cyber_dome") h = Math.round(13 + r1 * 8);
+      else if (archetype === "factory_sawtooth") h = Math.round(12 + r1 * 9);
+      else if (archetype === "corner_diner") h = Math.round(10 + r1 * 6);
+      else if (archetype === "neon_arcade") h = Math.round(16 + r1 * 14);
+      else h = Math.round(16 + r1 * 12);
+
+      return {
+        id: "B" + buildings.length,
+        x: Math.round(bx), y: Math.round(by),
+        w: Math.round(w), d: Math.round(d), h: h,
+        zone, archetype,
+        palIdx: Math.floor(r2 * 4),
+        winSeed: seed,
+        awningColor: AWNING_COLORS[Math.floor(r5 * AWNING_COLORS.length)],
+        neonColor: SIGN_COLORS[Math.floor(hash2D(seed, 89) * SIGN_COLORS.length)],
+        neonColor2: SIGN_COLORS[Math.floor(hash2D(seed, 97) * SIGN_COLORS.length)],
+        flickerPhase: Math.floor(r5 * 140),
+        hasSign: r3 > 0.25
+      };
+    }
+
+    // Pass 1: Edge-tangent street-front buildings (strictly behind sidewalk clearance)
+    let seedCounter = 100;
+    map.edges.forEach(edge => {
+      const steps = Math.max(4, Math.floor(edge.lengthPx / 24));
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const sample = root.IntelliRoute.MapBuilder.sampleEdgeAt(edge, t, false);
+        const nx = -sample.ty, ny = sample.tx;
+        for (let side = -1; side <= 1; side += 2) {
+          seedCounter++;
+          const zone = getZoneAt(map, sample.x + nx * side * 28, sample.y + ny * side * 28);
+          const w = 18 + Math.floor(hash2D(seedCounter, 3) * 16);
+          const d = 14 + Math.floor(hash2D(seedCounter, 7) * 10);
+          const setback = edge.width * 0.5 + 13 + Math.max(w, d) * 0.5;
+          const bx = Math.round(sample.x + nx * side * setback - w * 0.5);
+          const by = Math.round(sample.y + ny * side * setback - d * 0.5);
+          if (cm.isRectFree(bx, by, w, d, 2)) {
+            cm.stampRect(bx, by, w, d, 2, 2);
+            buildings.push(makeBuilding(bx, by, w, d, zone, seedCounter));
+          }
+        }
+      }
+    });
+
+    // Pass 2: Urban block interior infill
+    for (let gy = 20; gy < map.worldH - 28; gy += 20) {
+      for (let gx = 20; gx < map.worldW - 28; gx += 22) {
+        seedCounter++;
+        const bx = gx + Math.round((hash2D(gx, gy) - 0.5) * 6);
+        const by = gy + Math.round((hash2D(gy, gx) - 0.5) * 5);
+        const zone = getZoneAt(map, bx + 10, by + 8);
+        const w = 16 + Math.floor(hash2D(seedCounter, 5) * 16);
+        const d = 12 + Math.floor(hash2D(seedCounter, 9) * 10);
+        if (cm.isRectFree(bx, by, w, d, 2)) {
+          cm.stampRect(bx, by, w, d, 2, 2);
+          buildings.push(makeBuilding(bx, by, w, d, zone, seedCounter));
+        }
+      }
+    }
+
+    // Pass 3: Streetlamps, wet-asphalt reflection puddles, overhead cables
+    map.edges.forEach((edge, eIdx) => {
+      const lampCount = Math.max(2, Math.floor(edge.lengthPx / 42));
+      for (let i = 1; i < lampCount; i++) {
+        const t = i / lampCount;
+        const sample = root.IntelliRoute.MapBuilder.sampleEdgeAt(edge, t, false);
+        const nx = -sample.ty, ny = sample.tx;
+        const side = (i + eIdx) % 2 === 0 ? 1 : -1;
+        const px = Math.round(sample.x + nx * side * (edge.width * 0.5 + 4));
+        const py = Math.round(sample.y + ny * side * (edge.width * 0.5 + 4));
+        const lampColor = edge.highway === "motorway"
+          ? T.sodiumGlow
+          : ((eIdx + i) % 3 === 0 ? T.neonCyan : ((eIdx + i) % 5 === 0 ? T.neonMagenta : T.sodiumGlow));
+        props.push({ type: "lamp", x: px, y: py, color: lampColor });
+
+        if (edge.highway !== "motorway" && i % 3 === 1) {
+          cables.push({
+            x1: px, y1: py,
+            x2: Math.round(sample.x - nx * side * (edge.width * 0.5 + 4)),
+            y2: Math.round(sample.y - ny * side * (edge.width * 0.5 + 4))
+          });
+        }
+        if (hash2D(eIdx * 31 + i, 99) > 0.45) {
+          puddles.push({
+            x: Math.round(sample.x + (hash2D(i, eIdx) - 0.5) * (edge.width * 0.35)),
+            y: Math.round(sample.y + (hash2D(eIdx, i) - 0.5) * (edge.width * 0.35)),
+            rx: 4 + Math.floor(hash2D(i, 41) * 5),
+            ry: 2 + Math.floor(hash2D(eIdx, 43) * 3),
+            glowColor: SIGN_COLORS[(eIdx + i) % SIGN_COLORS.length],
+            phase: (eIdx * 13 + i * 7) % 60
+          });
+        }
+      }
+    });
+
+    // Pass 4: Off-road props (trees, vending kiosks, crates, dumpsters, holo-totems, parked cars)
+    for (let gy = 24; gy < map.worldH - 24; gy += 24) {
+      for (let gx = 24; gx < map.worldW - 24; gx += 26) {
+        const r = hash2D(gx * 7, gy * 13);
+        if (r < 0.46) continue;
+        if (cm.isRectFree(gx - 4, gy - 4, 8, 8, 1)) {
+          const zone = getZoneAt(map, gx, gy);
+          let pType = "tree";
+          if (zone === "transit_market" && r > 0.58) pType = r > 0.78 ? "kiosk" : "crates";
+          else if (zone === "riverfront" && r > 0.58) pType = "dumpster";
+          else if (zone === "cbd_towers" && r > 0.68) pType = "holo_totem";
+          else if (r > 0.74) pType = "parked_car";
+          props.push({ type: pType, x: gx, y: gy, seed: gx * 31 + gy, color: SIGN_COLORS[Math.floor(r * 100) % SIGN_COLORS.length] });
+        }
+      }
+    }
+
+    map.landmarks.forEach(lm => {
+      for (let k = 0; k < 10; k++) {
+        const rx = hash2D(k * 19, lm.x) - 0.5;
+        const ry = hash2D(lm.y, k * 23) - 0.5;
+        props.push({
+          type: "tree",
+          x: Math.round(lm.x + rx * (lm.w - 14)),
+          y: Math.round(lm.y + ry * (lm.d - 10)),
+          seed: k * 77 + lm.x,
+          color: "#1B4F54"
+        });
+      }
+    });
+
+    return { buildings, props, puddles, cables };
+  }
+
+  root.IntelliRoute.AssetGenerator = { getZoneAt, generateCityAssets };
+})(window);
+
+</script>
+<script>
+// === MODULE: routing_engine.js ===
+/**
+ * routing_engine.js — Operations Research Adaptive Dispatch, Binary-Heap A*, Ghost-Twin & Static Route Delta
+ * Round 3 Upgrades:
+ * - Static mission total route length (plannedRouteM) + baselineRouteM + routeDeltaM (+XXXm / -XXXm)
+ *   so clicking an ambulance shows the static route length and exact delta when a road is broken!
+ * - Smooth angle interpolation (lerpAngle) so 2.5D multi-slice vehicles hug curved roads cleanly!
+ * - Explicit destination coordinates (destX, destY, destLabel) for clear destination pins.
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  const OBSTACLE_TYPES = ["crash", "flood", "barricade", "collapse"];
+
+  function lerpAngle(a, b, t) {
+    let diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    return a + diff * t;
+  }
+
+  class MinHeap {
+    constructor() { this.arr = []; }
+    push(item) {
+      this.arr.push(item);
+      let i = this.arr.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (this.arr[p].f <= this.arr[i].f) break;
+        const tmp = this.arr[p]; this.arr[p] = this.arr[i]; this.arr[i] = tmp;
+        i = p;
+      }
+    }
+    pop() {
+      const top = this.arr[0];
+      const last = this.arr.pop();
+      if (this.arr.length > 0) {
+        this.arr[0] = last;
+        let i = 0;
+        const n = this.arr.length;
+        while (true) {
+          let l = (i << 1) + 1, r = l + 1, sm = i;
+          if (l < n && this.arr[l].f < this.arr[sm].f) sm = l;
+          if (r < n && this.arr[r].f < this.arr[sm].f) sm = r;
+          if (sm === i) break;
+          const tmp = this.arr[i]; this.arr[i] = this.arr[sm]; this.arr[sm] = tmp;
+          i = sm;
+        }
+      }
+      return top;
+    }
+    get size() { return this.arr.length; }
+  }
+
+  function createEngine(map) {
+    const sampleEdgeAt = root.IntelliRoute.MapBuilder.sampleEdgeAt;
+    const hash2D = root.IntelliRoute.MapBuilder.hash2D;
+    const metersPerPx = (map.meta && map.meta.metersPerPx) || 5.6;
+    const maxSpeedKph = (map.meta && map.meta.maxSpeedKph) || 85;
+
+    const hospitalById = {};
+    const hospitalLoads = {};
+    map.hospitals.forEach(h => {
+      hospitalById[h.id] = h;
+      hospitalLoads[h.id] = {
+        physicalOccupied: h.initOccupied || 1,
+        shadowReserved: 0,
+        naiveOccupied: h.initOccupied || 1
+      };
+    });
+
+    const state = {
+      tick: 0,
+      simSeconds: 0,
+      paused: false,
+      speedMult: 1.0,
+      replayMode: false,
+      externalTrace: null,
+      selectedObstacleType: "crash",
+      viewLayerMode: "DUEL",
+      obstaclesByEdge: {},
+      queueByEdge: new Int16Array(map.edges.length),
+      hospitalLoads,
+      incidents: [],
+      ambulances: [],
+      ghostTwins: [],
+      civilians: [],
+      tram: { t: 0.15, dir: 1, speed: 0.0014 },
+      kpis: {
+        adaptiveCompleted: 0, naiveCompleted: 0,
+        adaptiveTotalBedS: 0, naiveTotalBedS: 0,
+        adaptiveOverflows: 0, naiveOverflows: 0,
+        adaptiveReroutes: 0, naiveCollisions: 0
+      },
+      alerts: [],
+      nextIncidentId: 101
+    };
+
+    function pushAlert(text, color) {
+      const T = root.IntelliRoute.Theme.current;
+      state.alerts.unshift({ text, color: color || T.neonCyan, ttl: 200 });
+      if (state.alerts.length > 4) state.alerts.pop();
+    }
+
+    function calcPathMeters(pathEdges) {
+      if (!pathEdges || pathEdges.length === 0) return 0;
+      let m = 0;
+      for (let i = 0; i < pathEdges.length; i++) {
+        const e = map.edges[pathEdges[i].edgeIndex];
+        if (e) m += e.lengthM;
+      }
+      return Math.round(m);
+    }
+
+    function assignTargetHospital(unit, newHospId, isGhost) {
+      if (!isGhost) {
+        if (unit.targetHospitalId && hospitalLoads[unit.targetHospitalId]) {
+          hospitalLoads[unit.targetHospitalId].shadowReserved = Math.max(0, hospitalLoads[unit.targetHospitalId].shadowReserved - 1);
+        }
+        if (newHospId && hospitalLoads[newHospId]) {
+          hospitalLoads[newHospId].shadowReserved++;
+        }
+      }
+      unit.targetHospitalId = newHospId;
+    }
+
+    function edgeWeight(edgeIdx, isAdaptive) {
+      const e = map.edges[edgeIdx];
+      if (!isAdaptive) return e.freeFlowTimeS;
+      const r = e.bprRatio + (state.queueByEdge[edgeIdx] || 0) * 0.22;
+      return e.freeFlowTimeS * (1 + 0.25 * Math.pow(r, 3));
+    }
+
+    function computeAStar(startId, goalId, isAdaptive) {
+      if (startId === goalId) return { nodes: [startId], edges: [], cost: 0 };
+      const goalNode = map.nodeById[goalId];
+      if (!goalNode || !map.nodeById[startId]) return null;
+
+      const open = new MinHeap();
+      open.push({ id: startId, f: 0 });
+      const gScore = { [startId]: 0 };
+      const cameFrom = {};
+      const closed = new Set();
+
+      while (open.size > 0) {
+        const curr = open.pop();
+        if (curr.id === goalId) {
+          const pathNodes = [goalId];
+          const pathEdges = [];
+          let k = goalId;
+          while (cameFrom[k]) {
+            const step = cameFrom[k];
+            pathEdges.unshift({ edgeIndex: step.edgeIndex, reverse: step.reverse });
+            pathNodes.unshift(step.prev);
+            k = step.prev;
+          }
+          return { nodes: pathNodes, edges: pathEdges, cost: gScore[goalId] };
+        }
+        if (closed.has(curr.id)) continue;
+        closed.add(curr.id);
+
+        const neighbors = map.adjacency[curr.id] || [];
+        for (let i = 0; i < neighbors.length; i++) {
+          const nb = neighbors[i];
+          if (closed.has(nb.to)) continue;
+          if (isAdaptive && state.obstaclesByEdge[nb.edgeIndex]) continue;
+          const w = edgeWeight(nb.edgeIndex, isAdaptive);
+          const tentative = gScore[curr.id] + w;
+          if (tentative < (gScore[nb.to] !== undefined ? gScore[nb.to] : Infinity)) {
+            cameFrom[nb.to] = { prev: curr.id, edgeIndex: nb.edgeIndex, reverse: nb.reverse };
+            gScore[nb.to] = tentative;
+            const nPos = map.nodeById[nb.to];
+            const h = (Math.hypot(nPos.x - goalNode.x, nPos.y - goalNode.y) * metersPerPx * 3.6) / maxSpeedKph;
+            open.push({ id: nb.to, f: tentative + h });
+          }
+        }
+      }
+      return null;
+    }
+
+    function chooseHospital(fromNodeId, isAdaptive) {
+      let bestH = map.hospitals[0];
+      let bestScore = Infinity;
+      let bestPath = null;
+      for (let i = 0; i < map.hospitals.length; i++) {
+        const h = map.hospitals[i];
+        const res = computeAStar(fromNodeId, h.nodeId, isAdaptive);
+        if (!res) continue;
+        let score = res.cost;
+        if (isAdaptive) {
+          const load = hospitalLoads[h.id];
+          const effOcc = load.physicalOccupied + load.shadowReserved;
+          if (effOcc >= h.totalBays) {
+            const ovr = effOcc - h.totalBays + 1;
+            score += 10000 * ovr + ovr * (h.meanTreatS / h.totalBays);
+          } else {
+            score += (effOcc / h.totalBays) * 45;
+          }
+        }
+        if (score < bestScore) { bestScore = score; bestH = h; bestPath = res; }
+      }
+      return { hospital: bestH, path: bestPath };
+    }
+
+    const nonHospNodes = map.nodes.filter(n => !map.hospitals.some(h => h.nodeId === n.id));
+    const incidentPool = (nonHospNodes.length > 0 ? nonHospNodes : map.nodes).map((n, idx) => ({
+      nodeId: n.id, label: n.label || n.id, severity: (idx % 3) + 1
+    }));
+
+    function updateUnitDest(unit) {
+      if (unit.phase === "TO_SCENE") {
+        const n = map.nodeById[unit.incidentNode];
+        if (n) { unit.destX = n.x; unit.destY = n.y; unit.destLabel = "SCENE"; }
+      } else if (unit.phase === "TO_HOSPITAL") {
+        const h = hospitalById[unit.targetHospitalId];
+        if (h) { unit.destX = h.x; unit.destY = h.y; unit.destLabel = h.id; }
+      }
+    }
+
+    function assignMissionToSingleUnit(unit, isGhost, poolIdx) {
+      const spec = incidentPool[poolIdx % incidentPool.length];
+      const node = map.nodeById[spec.nodeId];
+      if (!node) return;
+      const incId = "INC-" + (state.nextIncidentId++);
+      if (!isGhost) {
+        state.incidents.push({
+          id: incId, nodeId: spec.nodeId, label: spec.label, severity: spec.severity,
+          x: node.x, y: node.y, spawnSec: state.simSeconds, assignedAmbId: unit.id, active: true
+        });
+      }
+
+      const toScene = computeAStar(unit.currentNode, spec.nodeId, !isGhost);
+      const hospChoice = chooseHospital(spec.nodeId, !isGhost);
+      assignTargetHospital(unit, hospChoice.hospital.id, isGhost);
+
+      unit.incidentId = incId;
+      unit.incidentNode = spec.nodeId;
+      unit.incidentLabel = spec.label;
+      unit.severity = spec.severity;
+      unit.missionStartSec = state.simSeconds;
+
+      if (!toScene) {
+        unit.phase = "BLOCKED";
+        unit.pathEdges = [];
+        unit.pathIdx = 0;
+        unit.edgeProgress = 0;
+        return;
+      }
+
+      unit.phase = "TO_SCENE";
+      unit.pathEdges = toScene.edges;
+      unit.pathIdx = 0;
+      unit.edgeProgress = 0;
+      if (!isGhost) {
+        const totalM = calcPathMeters(toScene.edges);
+        unit.baselineRouteM = totalM;
+        unit.plannedRouteM = totalM;
+        unit.routeDeltaM = 0;
+        unit.traveledLegM = 0;
+        unit.reroutedCount = 0;
+        unit.statusTag = hospChoice.hospital.totalBays >= 5 ? "DIVERTED OR" : "ADAPTIVE OR";
+      }
+      updateUnitDest(unit);
+    }
+
+    const unitCount = Math.min(4, Math.max(1, map.stations.length));
+    for (let i = 0; i < unitCount; i++) {
+      const st = map.stations[i % map.stations.length];
+      const n = map.nodeById[st.nodeId] || map.nodes[0];
+      const amb = {
+        id: "AMB-" + (i + 1), index: i, isGhost: false, currentNode: n.id,
+        x: n.x, y: n.y, vx: 0, vy: 0, angle: 0, speed: 0.78 + i * 0.03,
+        phase: "IDLE", triageTimer: 0, pathEdges: [], pathIdx: 0, edgeProgress: 0,
+        targetHospitalId: null, incidentId: null, incidentNode: null, incidentLabel: "",
+        severity: 2, distanceM: 0, baselineRouteM: 0, plannedRouteM: 0, routeDeltaM: 0, traveledLegM: 0,
+        destX: n.x, destY: n.y, destLabel: "",
+        reroutedCount: 0, statusTag: "ADAPTIVE OR", missionCounter: i * 3 + 2
+      };
+      const ghost = {
+        id: "AMB-" + (i + 1) + "-G", parentId: amb.id, index: i, isGhost: true, currentNode: n.id,
+        x: n.x, y: n.y, vx: 0, vy: 0, angle: 0, speed: 0.72 + i * 0.02,
+        phase: "IDLE", triageTimer: 0, pathEdges: [], pathIdx: 0, edgeProgress: 0,
+        targetHospitalId: null, incidentId: null, incidentNode: null, blockedPause: 0, missionCounter: i * 3 + 2
+      };
+      state.ambulances.push(amb);
+      state.ghostTwins.push(ghost);
+      assignMissionToSingleUnit(amb, false, amb.missionCounter);
+      assignMissionToSingleUnit(ghost, true, ghost.missionCounter);
+    }
+
+    for (let c = 0; c < 34; c++) {
+      const eIdx = Math.floor(hash2D(c, 501) * map.edges.length);
+      const rev = hash2D(c, 503) > 0.5;
+      const edge = map.edges[eIdx];
+      const t = hash2D(c, 509);
+      const pos = sampleEdgeAt(edge, t, rev);
+      state.civilians.push({
+        id: "CIV-" + c, edgeIndex: eIdx, reverse: rev, t: t,
+        speed: 0.28 + hash2D(c, 521) * 0.22, palIdx: c % 6, isTruck: c % 5 === 0,
+        x: pos.x, y: pos.y, angle: pos.angle, braking: false
+      });
+    }
+
+    function rerouteAdaptiveAroundObstacles() {
+      const T = root.IntelliRoute.Theme.current;
+      let reroutedAny = false;
+      state.ambulances.forEach(amb => {
+        if (amb.phase === "BLOCKED") {
+          assignMissionToSingleUnit(amb, false, amb.missionCounter);
+          return;
+        }
+        if (!amb.pathEdges || amb.pathIdx >= amb.pathEdges.length) return;
+        let blockedIdx = -1;
+        for (let k = amb.pathIdx; k < amb.pathEdges.length; k++) {
+          if (state.obstaclesByEdge[amb.pathEdges[k].edgeIndex]) { blockedIdx = k; break; }
+        }
+        if (blockedIdx === -1) return;
+
+        const goalNode = amb.phase === "TO_SCENE"
+          ? amb.incidentNode
+          : (hospitalById[amb.targetHospitalId] || map.hospitals[0]).nodeId;
+
+        const curStep = amb.pathEdges[amb.pathIdx];
+        const curEdge = map.edges[curStep.edgeIndex];
+
+        if (blockedIdx > amb.pathIdx) {
+          const nextNode = curStep.reverse ? curEdge.from : curEdge.to;
+          const detour = computeAStar(nextNode, goalNode, true);
+          if (detour) {
+            const newEdges = [curStep].concat(detour.edges);
+            const newRemainingM = Math.round(curEdge.lengthM * (1 - amb.edgeProgress) + calcPathMeters(detour.edges));
+            const newTotalM = Math.round(amb.traveledLegM + newRemainingM);
+            amb.routeDeltaM = newTotalM - amb.baselineRouteM;
+            amb.plannedRouteM = newTotalM;
+            amb.pathEdges = newEdges;
+            amb.pathIdx = 0;
+            amb.reroutedCount++;
+            const sign = amb.routeDeltaM >= 0 ? "+" : "";
+            amb.statusTag = "REROUTED (" + sign + amb.routeDeltaM + "m)";
+            state.kpis.adaptiveReroutes++;
+            reroutedAny = true;
+            pushAlert(amb.id + " REROUTED (" + sign + amb.routeDeltaM + "m)", T.neonAmber);
+          } else {
+            amb.phase = "BLOCKED";
+          }
+        } else {
+          const tailNode = curStep.reverse ? curEdge.to : curEdge.from;
+          const detour = computeAStar(tailNode, goalNode, true);
+          if (detour) {
+            const revStep = { edgeIndex: curStep.edgeIndex, reverse: !curStep.reverse };
+            const newProgress = Math.max(0, Math.min(1, 1 - amb.edgeProgress));
+            const newRemainingM = Math.round(curEdge.lengthM * (1 - newProgress) + calcPathMeters(detour.edges));
+            const newTotalM = Math.round(amb.traveledLegM + newRemainingM);
+            amb.routeDeltaM = newTotalM - amb.baselineRouteM;
+            amb.plannedRouteM = newTotalM;
+            amb.pathEdges = [revStep].concat(detour.edges);
+            amb.pathIdx = 0;
+            amb.edgeProgress = newProgress;
+            amb.reroutedCount++;
+            const sign = amb.routeDeltaM >= 0 ? "+" : "";
+            amb.statusTag = "REROUTED (" + sign + amb.routeDeltaM + "m)";
+            state.kpis.adaptiveReroutes++;
+            reroutedAny = true;
+            pushAlert(amb.id + " U-TURN (" + sign + amb.routeDeltaM + "m)", T.neonAmber);
+          } else {
+            amb.phase = "BLOCKED";
+          }
+        }
+      });
+      if (reroutedAny && root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playReroute();
+      return reroutedAny;
+    }
+
+    function toggleObstacleOnEdge(edgeIndex, forcedType) {
+      const T = root.IntelliRoute.Theme.current;
+      const edge = map.edges[edgeIndex];
+      if (!edge) return null;
+      if (state.obstaclesByEdge[edgeIndex]) {
+        delete state.obstaclesByEdge[edgeIndex];
+        if (root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playClear();
+        pushAlert("CLEARED: " + edge.name.toUpperCase(), T.neonMint);
+        rerouteAdaptiveAroundObstacles();
+        return null;
+      }
+      const oType = forcedType || state.selectedObstacleType;
+      const mid = sampleEdgeAt(edge, 0.5, false);
+      const obs = { type: oType, x: mid.x, y: mid.y, t: 0.5, angle: mid.angle, createdTick: state.tick };
+      state.obstaclesByEdge[edgeIndex] = obs;
+      if (root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playObstacle(oType);
+      pushAlert(oType.toUpperCase() + " @ " + edge.name.toUpperCase(), T.neonAmber);
+      rerouteAdaptiveAroundObstacles();
+      return obs;
+    }
+
+    function clearAllObstacles() {
+      const keys = Object.keys(state.obstaclesByEdge);
+      keys.forEach(k => { delete state.obstaclesByEdge[k]; });
+      if (keys.length > 0 && root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playClear();
+      rerouteAdaptiveAroundObstacles();
+      return keys.length;
+    }
+
+    function loadExternalTrace(traceJson) {
+      if (!traceJson || !Array.isArray(traceJson.ticks) || traceJson.ticks.length === 0) {
+        throw new Error("Invalid sim_trace.json: requires non-empty ticks[] array.");
+      }
+      state.externalTrace = traceJson;
+      state.replayMode = true;
+      state.tick = 0;
+      pushAlert("LOADED SIM_TRACE (" + traceJson.ticks.length + " TICKS)", root.IntelliRoute.Theme.current.neonCyan);
+    }
+
+    function step(dtSec) {
+      if (state.paused) return;
+      const scaledDt = Math.min(0.05, dtSec) * state.speedMult;
+      state.tick++;
+      state.simSeconds += scaledDt * 12;
+
+      if (state.replayMode && state.externalTrace) {
+        const frameIdx = Math.floor(state.tick / 12) % state.externalTrace.ticks.length;
+        const frame = state.externalTrace.ticks[frameIdx];
+        if (frame && Array.isArray(frame.ambulances)) {
+          frame.ambulances.forEach((fa, i) => {
+            const target = state.ambulances[i];
+            if (!target) return;
+            const n = map.nodeById[String(fa.current_node)];
+            if (n) {
+              const dx = n.x - target.x, dy = n.y - target.y;
+              target.vx = dx * 4; target.vy = dy * 4;
+              if (Math.hypot(dx, dy) > 0.5) target.angle = lerpAngle(target.angle, Math.atan2(dy, dx), 0.25);
+              target.x += dx * 0.15; target.y += dy * 0.15;
+              target.targetHospitalId = fa.target_hospital_id || target.targetHospitalId;
+              updateUnitDest(target);
+            }
+          });
+        }
+        return;
+      }
+
+      if (state.tick % 240 === 0) {
+        Object.keys(hospitalLoads).forEach(hid => {
+          if (hospitalLoads[hid].physicalOccupied > 1) hospitalLoads[hid].physicalOccupied--;
+          if (hospitalLoads[hid].naiveOccupied > 1) hospitalLoads[hid].naiveOccupied--;
+        });
+      }
+
+      for (let i = state.alerts.length - 1; i >= 0; i--) {
+        state.alerts[i].ttl--;
+        if (state.alerts[i].ttl <= 0) state.alerts.splice(i, 1);
+      }
+
+      if (map.tramPoints && map.tramPoints.length >= 2) {
+        state.tram.t += state.tram.speed * state.tram.dir * state.speedMult;
+        if (state.tram.t >= 0.98) { state.tram.t = 0.98; state.tram.dir = -1; }
+        if (state.tram.t <= 0.02) { state.tram.t = 0.02; state.tram.dir = 1; }
+      }
+
+      state.queueByEdge.fill(0);
+      state.civilians.forEach(civ => {
+        const edge = map.edges[civ.edgeIndex];
+        if (state.obstaclesByEdge[civ.edgeIndex] && civ.t > 0.22 && civ.t < 0.47) {
+          civ.braking = true;
+          state.queueByEdge[civ.edgeIndex]++;
+          return;
+        }
+        civ.braking = false;
+        civ.t += (civ.speed * 60 * scaledDt) / Math.max(20, edge.lengthPx);
+        if (civ.t >= 1.0) {
+          const arrivalNode = civ.reverse ? edge.from : edge.to;
+          const nbs = map.adjacency[arrivalNode] || [];
+          const valid = nbs.filter(nb => nb.edgeIndex !== civ.edgeIndex && !state.obstaclesByEdge[nb.edgeIndex]);
+          const pick = valid.length > 0
+            ? valid[Math.floor(hash2D(state.tick + civ.edgeIndex, arrivalNode.charCodeAt(1) || 7) * valid.length)]
+            : nbs[0];
+          if (pick) { civ.edgeIndex = pick.edgeIndex; civ.reverse = pick.reverse; civ.t = 0.02; }
+          else { civ.reverse = !civ.reverse; civ.t = 0.05; }
+        }
+        const eNow = map.edges[civ.edgeIndex];
+        const sample = sampleEdgeAt(eNow, civ.t, civ.reverse);
+        const laneOff = Math.min(3.0, eNow.width * 0.24);
+        civ.x = sample.x - sample.ty * laneOff;
+        civ.y = sample.y + sample.tx * laneOff;
+        civ.angle = lerpAngle(civ.angle, sample.angle, 0.28);
+      });
+
+      function advanceUnit(unit, isGhost) {
+        if (unit.phase === "BLOCKED") { unit.vx = 0; unit.vy = 0; return; }
+        if (unit.phase === "TRIAGE") {
+          unit.triageTimer -= scaledDt;
+          unit.vx = 0; unit.vy = 0;
+          if (unit.triageTimer <= 0) {
+            const hospChoice = chooseHospital(unit.currentNode, !isGhost);
+            assignTargetHospital(unit, hospChoice.hospital.id, isGhost);
+            if (!hospChoice.path) { unit.phase = "BLOCKED"; return; }
+            unit.pathEdges = hospChoice.path.edges;
+            unit.pathIdx = 0;
+            unit.edgeProgress = 0;
+            unit.phase = "TO_HOSPITAL";
+            if (!isGhost) {
+              const totalM = calcPathMeters(hospChoice.path.edges);
+              unit.baselineRouteM = totalM;
+              unit.plannedRouteM = totalM;
+              unit.routeDeltaM = 0;
+              unit.traveledLegM = 0;
+              unit.reroutedCount = 0;
+              unit.statusTag = "TO " + hospChoice.hospital.id;
+            }
+            updateUnitDest(unit);
+          }
+          return;
+        }
+        if (isGhost && unit.blockedPause > 0) {
+          unit.blockedPause -= scaledDt;
+          unit.vx = 0; unit.vy = 0;
+          return;
+        }
+        if (!unit.pathEdges || unit.pathIdx >= unit.pathEdges.length) {
+          if (unit.phase === "TO_SCENE") {
+            unit.phase = "TRIAGE";
+            unit.triageTimer = 1.3;
+            if (!isGhost) {
+              const inc = state.incidents.find(x => x.id === unit.incidentId);
+              if (inc) inc.active = false;
+            }
+          } else if (unit.phase === "TO_HOSPITAL") {
+            const hosp = hospitalById[unit.targetHospitalId];
+            const load = hosp ? hospitalLoads[hosp.id] : null;
+            const elapsedS = Math.max(60, state.simSeconds - unit.missionStartSec);
+            if (!isGhost) {
+              if (hosp && load) {
+                load.shadowReserved = Math.max(0, load.shadowReserved - 1);
+                if (load.physicalOccupied >= hosp.totalBays) state.kpis.adaptiveOverflows++;
+                load.physicalOccupied = Math.min(hosp.totalBays, load.physicalOccupied + 1);
+              }
+              state.kpis.adaptiveCompleted++;
+              state.kpis.adaptiveTotalBedS += elapsedS;
+              unit.missionCounter += 3;
+              assignMissionToSingleUnit(unit, false, unit.missionCounter);
+            } else {
+              let qPen = 0;
+              if (hosp && load) {
+                if (load.naiveOccupied >= hosp.totalBays) { state.kpis.naiveOverflows++; qPen = 420; }
+                load.naiveOccupied = Math.min(hosp.totalBays + 5, load.naiveOccupied + 1);
+              }
+              state.kpis.naiveCompleted++;
+              state.kpis.naiveTotalBedS += elapsedS + qPen;
+              unit.missionCounter += 3;
+              assignMissionToSingleUnit(unit, true, unit.missionCounter);
+            }
+          }
+          return;
+        }
+
+        const stepEdge = unit.pathEdges[unit.pathIdx];
+        const edge = map.edges[stepEdge.edgeIndex];
+        const prevProg = unit.edgeProgress;
+        const stepPx = unit.speed * 60 * scaledDt;
+        const nextProg = prevProg + stepPx / Math.max(20, edge.lengthPx);
+
+        if (isGhost && state.obstaclesByEdge[stepEdge.edgeIndex] && prevProg < 0.5 && nextProg >= 0.45) {
+          state.kpis.naiveCollisions++;
+          unit.blockedPause = 1.6;
+          const backNode = stepEdge.reverse ? edge.to : edge.from;
+          const goalNode = unit.phase === "TO_SCENE"
+            ? unit.incidentNode
+            : (hospitalById[unit.targetHospitalId] || map.hospitals[0]).nodeId;
+          const detour = computeAStar(backNode, goalNode, true);
+          if (detour) {
+            const revStep = { edgeIndex: stepEdge.edgeIndex, reverse: !stepEdge.reverse };
+            unit.pathEdges = [revStep].concat(detour.edges);
+            unit.pathIdx = 0;
+            unit.edgeProgress = 0.55;
+          }
+          return;
+        }
+
+        unit.edgeProgress = nextProg;
+        if (!isGhost) {
+          const dM = stepPx * metersPerPx;
+          unit.distanceM += dM;
+          unit.traveledLegM += dM;
+        }
+
+        if (unit.edgeProgress >= 1.0) {
+          unit.currentNode = stepEdge.reverse ? edge.from : edge.to;
+          unit.pathIdx++;
+          if (unit.pathIdx >= unit.pathEdges.length) {
+            // Reached destination node smoothly without jumping back to t=0
+            const endSample = sampleEdgeAt(edge, 1.0, stepEdge.reverse);
+            const laneOff = isGhost ? 1.4 : Math.min(3.2, edge.width * 0.25);
+            const nx = endSample.x - endSample.ty * laneOff;
+            const ny = endSample.y + endSample.tx * laneOff;
+            unit.vx = (nx - unit.x) / Math.max(0.001, scaledDt);
+            unit.vy = (ny - unit.y) / Math.max(0.001, scaledDt);
+            unit.x = nx;
+            unit.y = ny;
+            unit.angle = lerpAngle(unit.angle, endSample.angle, 0.30);
+            return;
+          }
+          unit.edgeProgress = 0;
+        }
+
+        const activeStep = unit.pathEdges[unit.pathIdx];
+        const activeEdge = map.edges[activeStep.edgeIndex];
+        const sample = sampleEdgeAt(activeEdge, Math.min(1, unit.edgeProgress), activeStep.reverse);
+        const laneOff = isGhost ? 1.4 : Math.min(3.2, activeEdge.width * 0.25);
+        const nx = sample.x - sample.ty * laneOff;
+        const ny = sample.y + sample.tx * laneOff;
+        unit.vx = (nx - unit.x) / Math.max(0.001, scaledDt);
+        unit.vy = (ny - unit.y) / Math.max(0.001, scaledDt);
+        unit.x = nx;
+        unit.y = ny;
+        unit.angle = lerpAngle(unit.angle, sample.angle, 0.30);
+      }
+
+      state.ambulances.forEach(a => advanceUnit(a, false));
+      state.ghostTwins.forEach(g => advanceUnit(g, true));
+      if (state.incidents.length > 16) state.incidents = state.incidents.filter(inc => inc.active);
+    }
+
+    function getRemainingDistM(amb) {
+      if (!amb.pathEdges || amb.pathIdx >= amb.pathEdges.length) return 0;
+      let px = 0;
+      for (let i = amb.pathIdx; i < amb.pathEdges.length; i++) {
+        const e = map.edges[amb.pathEdges[i].edgeIndex];
+        px += i === amb.pathIdx ? e.lengthPx * (1 - amb.edgeProgress) : e.lengthPx;
+      }
+      return Math.round(px * metersPerPx);
+    }
+
+    return {
+      state, OBSTACLE_TYPES, computeAStar, step,
+      toggleObstacleOnEdge, clearAllObstacles, rerouteAdaptiveAroundObstacles,
+      loadExternalTrace, getRemainingDistM
+    };
+  }
+
+  root.IntelliRoute.RoutingEngine = { OBSTACLE_TYPES, createEngine };
+})(window);
+
+</script>
+<script>
+// === MODULE: camera_controller.js ===
+/**
+ * camera_controller.js — Holistic 2D Tactical Overview <-> 2.5D Oblique Follow-Cam Controller
+ * Upgraded for crisp 960x540 viewport (overviewZoom = 0.75, followZoom = 1.95).
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  function createCamera(viewW, viewH, worldW, worldH) {
+    const overviewZoom = Math.min(viewW / worldW, viewH / worldH); // 960/1280 = 0.75
+    const followZoom = overviewZoom * 2.65; // ~1.99x crisp 2.5D street-level follow-cam
+
+    const cam = {
+      viewW, viewH, worldW, worldH, overviewZoom, followZoom,
+      mode: "OVERVIEW_2D",
+      followedAmbId: null,
+      x: worldW * 0.5,
+      y: worldH * 0.5,
+      zoom: overviewZoom,
+      p25d: 0.0,
+      targetX: worldW * 0.5,
+      targetY: worldH * 0.5,
+      targetZoom: overviewZoom,
+      targetP25d: 0.0,
+      lookX: 0,
+      lookY: 0,
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      dragMoved: false
+    };
+
+    function setOverviewMode() {
+      cam.mode = "OVERVIEW_2D";
+      cam.followedAmbId = null;
+      cam.targetX = cam.worldW * 0.5;
+      cam.targetY = cam.worldH * 0.5;
+      cam.targetZoom = cam.overviewZoom;
+      cam.targetP25d = 0.0;
+      if (root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playZoomOut();
+    }
+
+    function followAmbulance(ambId) {
+      cam.mode = "FOLLOW_25D";
+      cam.followedAmbId = ambId;
+      cam.targetZoom = cam.followZoom;
+      cam.targetP25d = 1.0;
+      if (root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playSelectUnit();
+    }
+
+    function toggleMode(defaultAmbId) {
+      if (cam.mode === "OVERVIEW_2D") followAmbulance(defaultAmbId || "AMB-1");
+      else setOverviewMode();
+    }
+
+    function adjustZoom(deltaY, pivotWorldX, pivotWorldY) {
+      const factor = deltaY < 0 ? 1.14 : 0.88;
+      const nextZoom = Math.max(cam.overviewZoom, Math.min(cam.overviewZoom * 3.4, cam.targetZoom * factor));
+      cam.targetZoom = nextZoom;
+      if (nextZoom <= cam.overviewZoom + 0.08) {
+        cam.mode = "OVERVIEW_2D";
+        cam.followedAmbId = null;
+        cam.targetX = cam.worldW * 0.5;
+        cam.targetY = cam.worldH * 0.5;
+        cam.targetP25d = 0.0;
+      } else {
+        cam.targetP25d = Math.min(1.0, (nextZoom - cam.overviewZoom) / (cam.followZoom - cam.overviewZoom));
+        if (cam.mode === "OVERVIEW_2D") {
+          cam.mode = "FREE_25D";
+          cam.targetX = pivotWorldX;
+          cam.targetY = pivotWorldY;
+        }
+      }
+    }
+
+    function update(dtSec, ambulances) {
+      const dt = Math.min(0.05, dtSec);
+      const smooth = 1 - Math.exp(-6.5 * dt);
+      const lookSmooth = 1 - Math.exp(-3.2 * dt);
+
+      if (cam.mode === "FOLLOW_25D" && cam.followedAmbId) {
+        const unit = ambulances.find(a => a.id === cam.followedAmbId) || ambulances[0];
+        if (unit) {
+          const speedMag = Math.hypot(unit.vx, unit.vy);
+          const dirX = speedMag > 2 ? unit.vx / speedMag : Math.cos(unit.angle);
+          const dirY = speedMag > 2 ? unit.vy / speedMag : Math.sin(unit.angle);
+          cam.lookX += (dirX * 26 - cam.lookX) * lookSmooth;
+          cam.lookY += (dirY * 18 - cam.lookY) * lookSmooth;
+          cam.targetX = unit.x + cam.lookX;
+          cam.targetY = unit.y + cam.lookY;
+        }
+      } else {
+        const decay = Math.exp(-8.0 * dt);
+        cam.lookX *= decay;
+        cam.lookY *= decay;
+      }
+
+      const halfVisW = (cam.viewW * 0.5) / cam.targetZoom;
+      const halfVisH = (cam.viewH * 0.5) / cam.targetZoom;
+      if (halfVisW >= cam.worldW * 0.5) cam.targetX = cam.worldW * 0.5;
+      else cam.targetX = Math.max(halfVisW, Math.min(cam.worldW - halfVisW, cam.targetX));
+
+      if (halfVisH >= cam.worldH * 0.5) cam.targetY = cam.worldH * 0.5;
+      else cam.targetY = Math.max(halfVisH, Math.min(cam.worldH - halfVisH, cam.targetY));
+
+      cam.x += (cam.targetX - cam.x) * smooth;
+      cam.y += (cam.targetY - cam.y) * smooth;
+      cam.zoom += (cam.targetZoom - cam.zoom) * smooth;
+      cam.p25d += (cam.targetP25d - cam.p25d) * smooth;
+
+      if (Math.abs(cam.p25d - cam.targetP25d) < 0.004) cam.p25d = cam.targetP25d;
+      if (Math.abs(cam.zoom - cam.targetZoom) < 0.002) cam.zoom = cam.targetZoom;
+    }
+
+    function worldToScreen(wx, wy) {
+      return {
+        x: (wx - cam.x) * cam.zoom + cam.viewW * 0.5,
+        y: (wy - cam.y) * cam.zoom + cam.viewH * 0.5
+      };
+    }
+
+    function getLetterboxMetrics(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const aspectCanvas = cam.viewW / cam.viewH;
+      const aspectRect = rect.width / rect.height;
+      let drawW = rect.width, drawH = rect.height, offX = 0, offY = 0;
+      if (aspectRect > aspectCanvas) {
+        drawW = rect.height * aspectCanvas;
+        offX = (rect.width - drawW) * 0.5;
+      } else {
+        drawH = rect.width / aspectCanvas;
+        offY = (rect.height - drawH) * 0.5;
+      }
+      return { rect, drawW, drawH, offX, offY };
+    }
+
+    function clientToCoords(canvas, clientX, clientY) {
+      const m = getLetterboxMetrics(canvas);
+      const sx = ((clientX - m.rect.left - m.offX) / m.drawW) * cam.viewW;
+      const sy = ((clientY - m.rect.top - m.offY) / m.drawH) * cam.viewH;
+      const wx = (sx - cam.viewW * 0.5) / cam.zoom + cam.x;
+      const wy = (sy - cam.viewH * 0.5) / cam.zoom + cam.y;
+      return { sx, sy, wx, wy, scaleX: cam.viewW / m.drawW, scaleY: cam.viewH / m.drawH };
+    }
+
+    // Generous dual-point hit-test in 960x540 screen coords
+    function hitTestAmbulancePin(sx, sy, ambulances) {
+      let best = null;
+      let bestD = 36;
+      for (let i = 0; i < ambulances.length; i++) {
+        const amb = ambulances[i];
+        const sp = worldToScreen(amb.x, amb.y);
+        const pinY = sp.y - (1 - cam.p25d) * 24;
+        const d = Math.min(Math.hypot(sx - sp.x, sy - sp.y), Math.hypot(sx - sp.x, sy - pinY));
+        if (d < bestD) { bestD = d; best = amb; }
+      }
+      return best;
+    }
+
+    return {
+      cam, setOverviewMode, followAmbulance, toggleMode, adjustZoom,
+      update, worldToScreen, getLetterboxMetrics, clientToCoords, hitTestAmbulancePin
+    };
+  }
+
+  root.IntelliRoute.CameraController = { createCamera };
+})(window);
+
+</script>
+<script>
+// === MODULE: renderer_25d.js ===
+/**
+ * renderer_25d.js — Crisp 960x540 True-2.5D Cyberpunk Pixel-Art Renderer (Round 3 Surgical Overhaul)
+ * - ZERO flawed parallax background skyline (completely removed!)
+ * - Crisp 960x540 resolution so text, buildings, cars, and icons are sharp and easy to read
+ * - TRUE 2.5D multi-slice sprite-stacked vehicles rotating smoothly along curved roads
+ * - 8 creative artistic cyberpunk building archetypes (Arcology, Neon Arcade, Sawtooth Factory,
+ *   Cyber-Dome, Terraced Slab, Twin Skyway, Corner Diner, Comm Relay)
+ * - Unmistakable multi-wing Hospital Complexes with clean NUMERIC capacity badges (NO filling bars!)
+ * - Explicit Destination Pins showing which ambulance is going where (AMB-1 -> SCENE / H2)
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  const VIEW_W = 960;
+  const VIEW_H = 540;
+
+  function createRenderer(canvas, map, assets) {
+    canvas.width = VIEW_W;
+    canvas.height = VIEW_H;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.imageSmoothingEnabled = false;
+
+    const hash2D = root.IntelliRoute.MapBuilder.hash2D;
+
+    const staticCanvas = document.createElement("canvas");
+    staticCanvas.width = map.worldW;
+    staticCanvas.height = map.worldH;
+    const sCtx = staticCanvas.getContext("2d", { alpha: false });
+    sCtx.imageSmoothingEnabled = false;
+
+    const rainDrops = [];
+    for (let i = 0; i < 180; i++) {
+      const fg = i % 3 === 0;
+      rainDrops.push({
+        x: Math.floor(hash2D(i, 901) * VIEW_W),
+        y: Math.floor(hash2D(i, 907) * VIEW_H),
+        len: fg ? 12 + Math.floor(hash2D(i, 911) * 10) : 6 + Math.floor(hash2D(i, 911) * 6),
+        spd: fg ? 7.5 + hash2D(i, 919) * 4.0 : 4.2 + hash2D(i, 919) * 2.5,
+        fg: fg,
+        layer: fg ? 1.4 : 0.85
+      });
+    }
+
+    function drawPolyline(g, pts, width, color, dash) {
+      if (!pts || pts.length < 2) return;
+      g.save();
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      if (dash) g.setLineDash(dash);
+      g.stroke();
+      g.restore();
+    }
+
+    function bakeStaticLayer() {
+      const T = root.IntelliRoute.Theme.current;
+      sCtx.fillStyle = "#141827";
+      sCtx.fillRect(0, 0, map.worldW, map.worldH);
+
+      for (let y = 0; y < map.worldH; y += 16) {
+        for (let x = 0; x < map.worldW; x += 16) {
+          const r = hash2D(x, y);
+          sCtx.fillStyle = r > 0.62 ? "#1A2034" : (r < 0.28 ? "#101422" : "#161C2E");
+          sCtx.fillRect(x, y, 15, 15);
+        }
+      }
+
+      map.landmarks.forEach(lm => {
+        const x0 = Math.round(lm.x - lm.w * 0.5), y0 = Math.round(lm.y - lm.d * 0.5);
+        if (lm.type === "park") {
+          sCtx.fillStyle = T.parkGrass;
+          sCtx.fillRect(x0, y0, lm.w, lm.d);
+          sCtx.strokeStyle = T.parkGrassLit;
+          sCtx.lineWidth = 2;
+          sCtx.strokeRect(x0 + 1, y0 + 1, lm.w - 2, lm.d - 2);
+          sCtx.strokeStyle = T.parkPath;
+          sCtx.lineWidth = 3;
+          sCtx.beginPath();
+          sCtx.moveTo(x0 + 4, y0 + lm.d * 0.5);
+          sCtx.lineTo(x0 + lm.w - 4, y0 + lm.d * 0.5);
+          sCtx.moveTo(x0 + lm.w * 0.5, y0 + 4);
+          sCtx.lineTo(x0 + lm.w * 0.5, y0 + lm.d - 4);
+          sCtx.stroke();
+        } else if (lm.type === "campus") {
+          sCtx.fillStyle = T.campusPlaza;
+          sCtx.fillRect(x0, y0, lm.w, lm.d);
+          sCtx.fillStyle = T.campusTile;
+          for (let gx = x0 + 4; gx < x0 + lm.w - 4; gx += 10) sCtx.fillRect(gx, y0 + 4, 6, lm.d - 8);
+          sCtx.strokeStyle = "#1E6070";
+          sCtx.lineWidth = 2;
+          sCtx.strokeRect(x0, y0, lm.w, lm.d);
+        }
+      });
+
+      // Canal / River
+      if (map.riverPoints && map.riverPoints.length > 1) {
+        drawPolyline(sCtx, map.riverPoints, 48, "#222A40");
+        drawPolyline(sCtx, map.riverPoints, 38, T.riverDeep);
+        drawPolyline(sCtx, map.riverPoints, 24, T.riverMid);
+      }
+
+      // Rail & Tramway
+      if (map.railPoints && map.railPoints.length > 1) {
+        drawPolyline(sCtx, map.railPoints, 12, T.railBed);
+        drawPolyline(sCtx, map.railPoints, 6, T.railSteel, [2, 4]);
+        drawPolyline(sCtx, map.railPoints, 2, "#4F5D7A");
+      }
+      if (map.tramPoints && map.tramPoints.length > 1) {
+        drawPolyline(sCtx, map.tramPoints, 8, T.tramTrack);
+        drawPolyline(sCtx, map.tramPoints, 2, T.tramGlow, [6, 4]);
+      }
+
+      // 3-Pass Roads with Sidewalks & Bridge Decks
+      map.edges.forEach(e => {
+        if (e.isBridge) {
+          const shadowPts = e.points.map(p => ({ x: p.x + 3, y: p.y + 5 }));
+          drawPolyline(sCtx, shadowPts, e.width + 6, "rgba(3, 5, 12, 0.78)");
+          drawPolyline(sCtx, e.points, e.width + 6, "#4A5C7D");
+          drawPolyline(sCtx, e.points, e.width + 2, "#0B0E18");
+        } else {
+          drawPolyline(sCtx, e.points, e.width + 12, "#242B40");
+          drawPolyline(sCtx, e.points, e.width + 4, "#0B0E18");
+          drawPolyline(sCtx, e.points, e.width + 2, "#394463");
+        }
+      });
+
+      map.nodes.forEach(n => {
+        if (!n.isRoundabout) return;
+        sCtx.fillStyle = "#242B40";
+        sCtx.beginPath(); sCtx.arc(n.x, n.y, n.rOuter + 5, 0, Math.PI * 2); sCtx.fill();
+        sCtx.fillStyle = "#394463";
+        sCtx.beginPath(); sCtx.arc(n.x, n.y, n.rOuter + 2, 0, Math.PI * 2); sCtx.fill();
+      });
+
+      map.edges.forEach(e => {
+        const col = e.highway === "motorway" ? "#1E2436" : (e.highway === "primary" ? T.asphaltMain : T.asphaltSec);
+        drawPolyline(sCtx, e.points, e.width, col);
+      });
+
+      map.nodes.forEach(n => {
+        if (!n.isRoundabout) return;
+        sCtx.fillStyle = T.asphaltMain;
+        sCtx.beginPath(); sCtx.arc(n.x, n.y, n.rOuter, 0, Math.PI * 2); sCtx.fill();
+        sCtx.fillStyle = T.parkGrassLit;
+        sCtx.beginPath(); sCtx.arc(n.x, n.y, n.rOuter - 8, 0, Math.PI * 2); sCtx.fill();
+        sCtx.strokeStyle = T.neonCyan;
+        sCtx.lineWidth = 1;
+        sCtx.beginPath(); sCtx.arc(n.x, n.y, n.rOuter - 8, 0, Math.PI * 2); sCtx.stroke();
+      });
+
+      map.edges.forEach(e => {
+        if (e.highway === "motorway") {
+          drawPolyline(sCtx, e.points, 3, "#121622");
+          drawPolyline(sCtx, e.points, 1.5, T.laneYellow);
+        } else if (e.highway === "primary") {
+          drawPolyline(sCtx, e.points, 1.5, T.laneDash, [5, 5]);
+        } else if (e.highway === "secondary") {
+          drawPolyline(sCtx, e.points, 1, "#323D57", [3, 6]);
+        }
+      });
+
+      // Hospital access driveways (connects off-road hospital cleanly to its anchor road node)
+      map.hospitals.forEach(h => {
+        const n = map.nodeById[h.nodeId];
+        if (!n) return;
+        drawPolyline(sCtx, [{ x: h.x, y: h.y }, { x: n.x, y: n.y }], 6, "#28354F");
+        drawPolyline(sCtx, [{ x: h.x, y: h.y }, { x: n.x, y: n.y }], 2, "rgba(0, 245, 212, 0.35)", [3, 3]);
+      });
+
+      if (assets.cables) {
+        sCtx.strokeStyle = "rgba(10, 12, 22, 0.55)";
+        sCtx.lineWidth = 1;
+        assets.cables.forEach(cb => {
+          sCtx.beginPath();
+          sCtx.moveTo(cb.x1, cb.y1);
+          sCtx.quadraticCurveTo((cb.x1 + cb.x2) * 0.5, (cb.y1 + cb.y2) * 0.5 + 3, cb.x2, cb.y2);
+          sCtx.stroke();
+        });
+      }
+    }
+
+    bakeStaticLayer();
+
+    // Helper: draw extruded box with crisp outline
+    function drawBox(g, x, y, w, d, h, wallCol, shadeCol, roofCol, trimCol, outline) {
+      const ry = y - h;
+      if (h > 0) {
+        g.fillStyle = wallCol;
+        g.fillRect(x, y + d - h, w, h);
+        g.fillStyle = shadeCol;
+        g.fillRect(x + w - Math.max(2, Math.round(w * 0.16)), y + d - h, Math.max(2, Math.round(w * 0.16)), h);
+        g.strokeStyle = outline;
+        g.lineWidth = 1;
+        g.strokeRect(x + 0.5, y + d - h + 0.5, w - 1, h - 1);
+      }
+      g.fillStyle = roofCol;
+      g.fillRect(x, ry, w, d);
+      if (trimCol) {
+        g.fillStyle = trimCol;
+        g.fillRect(x, ry, w, 1.5);
+      }
+      g.strokeStyle = outline;
+      g.lineWidth = 1;
+      g.strokeRect(x + 0.5, ry + 0.5, w - 1, d - 1);
+    }
+
+    // 8 Artistic Cyberpunk Building Archetypes!
+    function drawCyberBuilding(g, b, p25d, tick, T) {
+      const distPals = T.districts[b.zone] || T.districts.transit_market;
+      const pal = distPals[b.palIdx % distPals.length];
+      const hR = Math.round(b.h * p25d);
+      const bx = b.x, by = b.y, bw = b.w, bd = b.d;
+      const ry = by - hR;
+
+      // Ground drop shadow
+      if (hR > 1) {
+        g.fillStyle = "rgba(4, 5, 12, 0.58)";
+        g.fillRect(bx + 3, by + 3, bw + Math.round(hR * 0.2), bd + Math.round(hR * 0.15));
+      }
+
+      if (b.archetype === "arcology_tower") {
+        // Tapered 2-tier cyberpunk megatower with glowing corner ribs & spire
+        const baseH = Math.round(hR * 0.62);
+        const topH = hR - baseH;
+        drawBox(g, bx, by, bw, bd, baseH, pal.wall, pal.shade, pal.roof, pal.trim, T.outlineInk);
+        // Vertical glowing corner ribs
+        if (baseH > 4) {
+          g.fillStyle = b.neonColor;
+          g.fillRect(bx + 1, by + bd - baseH + 2, 1.5, baseH - 4);
+          g.fillRect(bx + bw - 3, by + bd - baseH + 2, 1.5, baseH - 4);
+          // Horizontal glass band windows
+          g.fillStyle = pal.win;
+          for (let wy = by + bd - baseH + 4; wy < by + bd - 2; wy += 4) {
+            g.fillRect(bx + 4, wy, bw - 8, 1.5);
+          }
+        }
+        // Upper stepped setback crown
+        const inset = Math.max(3, Math.floor(bw * 0.2));
+        drawBox(g, bx + inset, by - baseH + 2, bw - inset * 2, Math.max(6, bd - 4), topH, pal.shade, "#0D1120", pal.roof, b.neonColor, T.outlineInk);
+        // Spire + blinking beacon
+        const spireX = bx + Math.floor(bw * 0.5);
+        g.fillStyle = "#64748B";
+        g.fillRect(spireX, ry - 8, 1.5, 9);
+        if ((tick + b.flickerPhase) % 44 < 22) {
+          g.fillStyle = "#FF2E4C";
+          g.fillRect(spireX - 0.5, ry - 9, 2.5, 2.5);
+        }
+      } else if (b.archetype === "neon_arcade") {
+        // Layered ramen/cyber storefront with warm amber shop spill, striped awning & hanging neon blade sign
+        if (p25d > 0.3) {
+          g.fillStyle = "rgba(255, 174, 66, 0.18)";
+          g.fillRect(bx + 1, by + bd, bw - 2, 6);
+        }
+        drawBox(g, bx, by, bw, bd, hR, pal.wall, pal.shade, pal.roof, b.neonColor, T.outlineInk);
+        if (hR >= 7) {
+          // Glowing ground-floor shop window
+          g.fillStyle = "#FFD166";
+          g.fillRect(bx + 2, by + bd - 4, bw - 4, 4);
+          g.fillStyle = "#FF7B29";
+          g.fillRect(bx + 3, by + bd - 2, bw - 6, 1.5);
+          // Striped cantilevered awning
+          g.fillStyle = b.awningColor;
+          g.fillRect(bx, by + bd - 6, bw, 2.5);
+          g.fillStyle = "#161B2E";
+          for (let ax = bx + 2; ax < bx + bw - 1; ax += 4) g.fillRect(ax, by + bd - 6, 2, 2.5);
+          // Upper stylized windows
+          for (let wy = by + bd - hR + 3; wy < by + bd - 8; wy += 4) {
+            for (let wx = bx + 3; wx < bx + bw - 4; wx += 5) {
+              g.fillStyle = hash2D(wx + b.winSeed, wy) > 0.35 ? pal.win : "#0D111E";
+              g.fillRect(wx, wy, 3, 2);
+            }
+          }
+          // Hanging vertical blade sign protruding off right edge
+          const on = ((tick + b.flickerPhase) % 160) > 6;
+          if (on) {
+            g.fillStyle = "#090B12";
+            g.fillRect(bx + bw - 1, by + bd - hR + 2, 4, Math.min(hR - 4, 12));
+            g.fillStyle = b.neonColor;
+            g.fillRect(bx + bw, by + bd - hR + 3, 2.5, Math.min(hR - 6, 10));
+          }
+        }
+        // Rooftop neon billboard frame
+        if (hR > 4) {
+          g.fillStyle = "#161E33";
+          g.fillRect(bx + 2, ry - 6, bw - 4, 6);
+          g.strokeStyle = b.neonColor2;
+          g.strokeRect(bx + 2.5, ry - 5.5, bw - 5, 5);
+          g.fillStyle = b.neonColor2;
+          g.fillRect(bx + 4, ry - 4, Math.max(3, bw - 8), 2);
+        }
+      } else if (b.archetype === "factory_sawtooth") {
+        // Industrial brutalist sawtooth roof + hazard bay door + twin smoking chimneys!
+        drawBox(g, bx, by, bw, bd, hR, "#242632", "#171821", "#2F3242", "#D97724", T.outlineInk);
+        // Sawtooth roof skylight ridges
+        for (let sx = bx + 2; sx < bx + bw - 4; sx += 6) {
+          g.fillStyle = "#3E4359";
+          g.fillRect(sx, ry + 2, 4, bd - 4);
+          g.fillStyle = "#FFAE42";
+          g.fillRect(sx + 3, ry + 2, 1, bd - 4);
+        }
+        if (hR >= 6) {
+          // Hazard-striped loading bay door
+          g.fillStyle = "#0D101A";
+          g.fillRect(bx + 3, by + bd - 5, Math.min(10, bw - 6), 5);
+          g.fillStyle = "#FFB703";
+          g.fillRect(bx + 3, by + bd - 6, Math.min(10, bw - 6), 1.5);
+        }
+        // Smokestack + animated rising dark steam puff
+        const stX = bx + bw - 5;
+        g.fillStyle = "#4A5168";
+        g.fillRect(stX, ry - 7, 3, 8);
+        const puffY = ry - 9 - ((tick + b.flickerPhase) >> 2) % 10;
+        g.fillStyle = "rgba(110, 125, 155, 0.35)";
+        g.fillRect(stX - 1, puffY, 5, 3);
+      } else if (b.archetype === "cyber_dome") {
+        // Dark octagonal/drum base topped with glowing teal glass conservatory bio-dome!
+        drawBox(g, bx, by, bw, bd, Math.round(hR * 0.55), pal.wall, pal.shade, pal.roof, pal.trim, T.outlineInk);
+        const dBaseY = by - Math.round(hR * 0.55);
+        const dcx = bx + bw * 0.5;
+        const dcy = dBaseY + bd * 0.5;
+        const drx = bw * 0.42;
+        const dry = bd * 0.42 + Math.round(hR * 0.35);
+        g.fillStyle = "#104E5B";
+        g.beginPath(); g.ellipse(dcx, dcy - 2, drx, dry, 0, Math.PI, Math.PI * 2); g.fill();
+        g.fillStyle = "#1C7A8A";
+        g.beginPath(); g.ellipse(dcx, dcy - 2, drx * 0.72, dry * 0.75, 0, Math.PI, Math.PI * 2); g.fill();
+        // Glowing structural dome ribs
+        g.strokeStyle = "#00F5D4";
+        g.lineWidth = 1;
+        g.beginPath(); g.ellipse(dcx, dcy - 2, drx, dry, 0, Math.PI, Math.PI * 2); g.stroke();
+        g.beginPath(); g.moveTo(dcx, dcy - 2 - dry); g.lineTo(dcx, dcy - 2); g.stroke();
+      } else if (b.archetype === "skyway_twin") {
+        // Twin parallel towers connected by an elevated glowing neon glass skybridge!
+        const gap = Math.max(4, Math.floor(bw * 0.24));
+        const tw = Math.max(6, Math.floor((bw - gap) * 0.5));
+        drawBox(g, bx, by, tw, bd, hR, pal.wall, pal.shade, pal.roof, b.neonColor, T.outlineInk);
+        drawBox(g, bx + bw - tw, by, tw, bd, Math.round(hR * 0.85), pal.wall, pal.shade, pal.roof, b.neonColor2, T.outlineInk);
+        // Glowing elevated skybridge linking the two towers
+        if (hR >= 8) {
+          const brY = by + bd - Math.round(hR * 0.62);
+          g.fillStyle = "#162C3D";
+          g.fillRect(bx + tw - 1, brY, gap + 2, 4);
+          g.fillStyle = "#00F5D4";
+          g.fillRect(bx + tw, brY + 1, gap, 1.5);
+        }
+        // Lit tower strips
+        if (hR >= 6) {
+          g.fillStyle = pal.win;
+          for (let wy = by + bd - hR + 3; wy < by + bd - 2; wy += 4) {
+            g.fillRect(bx + 2, wy, Math.max(2, tw - 4), 1.5);
+            g.fillRect(bx + bw - tw + 2, wy + 2, Math.max(2, tw - 4), 1.5);
+          }
+        }
+      } else if (b.archetype === "corner_diner") {
+        // Low-rise glowing cyber diner with wrap-around neon roof rim & bright warm counter windows
+        drawBox(g, bx, by, bw, bd, hR, "#2B1E36", "#1C1224", "#3B284A", b.neonColor, T.outlineInk);
+        // Wrap-around glowing neon roof tube
+        g.strokeStyle = b.neonColor;
+        g.lineWidth = 1.5;
+        g.strokeRect(bx + 1.5, ry + 1.5, bw - 3, bd - 3);
+        if (hR >= 5) {
+          g.fillStyle = "#FFE082";
+          g.fillRect(bx + 2, by + bd - 4, bw - 4, 3);
+          g.fillStyle = b.awningColor;
+          g.fillRect(bx + 1, by + bd - 6, bw - 2, 2);
+        }
+      } else if (b.archetype === "comm_relay") {
+        // Armored data relay hub + tall lattice comms mast + glowing dishes
+        drawBox(g, bx, by, bw, bd, Math.round(hR * 0.5), "#1D2436", "#121724", "#28324A", "#3A86FF", T.outlineInk);
+        const topY = by - Math.round(hR * 0.5);
+        const mx = bx + Math.floor(bw * 0.5);
+        // Lattice mast
+        g.strokeStyle = "#64748B";
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.moveTo(mx - 3, topY + bd * 0.5);
+        g.lineTo(mx, topY - 12 * p25d);
+        g.lineTo(mx + 3, topY + bd * 0.5);
+        g.stroke();
+        // Glowing cyan dish & blinking red top beacon
+        g.fillStyle = "#00F5D4";
+        g.fillRect(mx - 4, topY - 6 * p25d, 3, 3);
+        if ((tick + b.flickerPhase) % 36 < 18) {
+          g.fillStyle = "#FF2E4C";
+          g.fillRect(mx - 1, topY - 13 * p25d, 2.5, 2.5);
+        }
+      } else {
+        // terrace_slab: Brutalist residential slab with terraced balconies, fire-escape & rooftop water tank
+        drawBox(g, bx, by, bw, bd, hR, pal.wall, pal.shade, pal.roof, pal.trim, T.outlineInk);
+        if (hR >= 7) {
+          for (let wy = by + bd - hR + 3; wy < by + bd - 2; wy += 4) {
+            // Balcony rail
+            g.fillStyle = pal.shade;
+            g.fillRect(bx + 1, wy + 2, bw - 2, 1);
+            for (let wx = bx + 2; wx < bx + bw - 3; wx += 4) {
+              if (hash2D(wx + b.winSeed, wy * 3) > 0.42) {
+                g.fillStyle = pal.win;
+                g.fillRect(wx, wy, 2, 2);
+              }
+            }
+          }
+          // Exterior zigzag fire-escape on left side
+          g.strokeStyle = "#64748B";
+          g.lineWidth = 0.8;
+          g.beginPath();
+          for (let fy = by + bd - hR + 3; fy < by + bd - 2; fy += 5) {
+            g.moveTo(bx + 1, fy); g.lineTo(bx + 4, fy + 3);
+          }
+          g.stroke();
+        }
+        // Rooftop cylindrical water tank + dish
+        g.fillStyle = "#4A5A78";
+        g.fillRect(bx + 3, ry + 3, 6, 5);
+        g.fillStyle = "#7B8EB0";
+        g.fillRect(bx + 4, ry + 2, 4, 2);
+      }
+    }
+
+    // Unmistakable Multi-Wing White & Cobalt Medical Hospital Complex
+    function drawHospitalBuilding(g, h, p25d, tick, T) {
+      const hR = Math.round(h.h * p25d);
+      const bx = Math.round(h.x - h.w * 0.5);
+      const by = Math.round(h.y - h.d * 0.5);
+
+      // Glowing cyan-white medical plaza apron
+      g.fillStyle = "rgba(0, 245, 212, 0.16)";
+      g.fillRect(bx - 5, by - 4, h.w + 10, h.d + 8);
+      g.strokeStyle = "rgba(0, 245, 212, 0.55)";
+      g.lineWidth = 1;
+      g.strokeRect(bx - 4.5, by - 3.5, h.w + 9, h.d + 7);
+
+      // Left & Right medical wings (stepped lower) + Tall central glass atrium tower
+      const wingW = Math.round(h.w * 0.34);
+      const wingH = Math.round(hR * 0.65);
+      drawBox(g, bx, by + 2, wingW, h.d - 2, wingH, "#CBD5E1", "#94A3B8", "#E2E8F0", "#00F5D4", T.outlineInk);
+      drawBox(g, bx + h.w - wingW, by + 2, wingW, h.d - 2, wingH, "#CBD5E1", "#94A3B8", "#E2E8F0", "#00F5D4", T.outlineInk);
+
+      // Central tall atrium tower
+      const midX = bx + Math.round(h.w * 0.24);
+      const midW = Math.round(h.w * 0.52);
+      drawBox(g, midX, by, midW, h.d, hR, "#E2E8F0", "#94A3B8", "#F8FAFC", "#FF2A55", T.outlineInk);
+
+      // Glowing teal glass atrium strips on facade
+      if (hR >= 6) {
+        g.fillStyle = "#0EA5E9";
+        for (let wy = by + h.d - hR + 4; wy < by + h.d - 2; wy += 4) {
+          g.fillRect(midX + 3, wy, midW - 6, 2);
+        }
+      }
+
+      // Roof crimson medical cross + pulsing beacon
+      const ry = by - hR;
+      const cx = Math.round(midX + midW * 0.5);
+      const cy = Math.round(ry + h.d * 0.5);
+      g.fillStyle = "#FF2A55";
+      g.fillRect(cx - 6, cy - 2, 12, 4);
+      g.fillRect(cx - 2, cy - 6, 4, 12);
+
+      // Helipad circle on left wing roof
+      if (h.totalBays >= 5) {
+        const hx = bx + Math.round(wingW * 0.5);
+        const hy = by + 2 - wingH + Math.round((h.d - 2) * 0.5);
+        g.strokeStyle = "#00F5D4";
+        g.lineWidth = 1;
+        g.beginPath(); g.arc(hx, hy, 5, 0, Math.PI * 2); g.stroke();
+      }
+    }
+
+    function drawStation(g, s, p25d, T) {
+      const hR = Math.round(11 * p25d);
+      const bx = s.x - 12, by = s.y - 8;
+      drawBox(g, bx, by, 24, 16, hR, T.stationWall, "#1F141A", T.stationRoof, T.stationTrim, T.outlineInk);
+      if (hR >= 5) {
+        g.fillStyle = "#FFAE42";
+        g.fillRect(bx + 3, by + 16 - 5, 7, 5);
+        g.fillRect(bx + 14, by + 16 - 5, 7, 5);
+      }
+    }
+
+    function drawProp(g, p, p25d, tick) {
+      const hS = 0.35 + 0.65 * p25d;
+      if (p.type === "lamp") {
+        g.save();
+        g.globalAlpha = 0.22;
+        g.fillStyle = p.color;
+        g.fillRect(p.x - 1, p.y + 1, 3, 2);
+        g.fillRect(p.x, p.y + 4, 2, 2);
+        g.restore();
+        const postH = Math.round(9 * hS);
+        g.fillStyle = "#3E4C66";
+        g.fillRect(p.x, p.y - postH, 1, postH);
+        g.fillStyle = p.color;
+        g.fillRect(p.x - 1, p.y - postH - 1, 3, 2);
+      } else if (p.type === "tree") {
+        const sway = Math.round(Math.sin(tick * 0.05 + (p.seed || 0)) * 0.8);
+        g.fillStyle = "rgba(4, 6, 12, 0.5)";
+        g.fillRect(p.x - 3, p.y, 7, 3);
+        g.fillStyle = "#2E2326";
+        g.fillRect(p.x, p.y - Math.round(4 * hS), 2, Math.round(4 * hS));
+        g.fillStyle = "#102E34";
+        g.fillRect(p.x - 4 + sway, p.y - Math.round(9 * hS), 9, 6);
+        g.fillStyle = "#1C4D52";
+        g.fillRect(p.x - 3 + sway, p.y - Math.round(10 * hS), 6, 4);
+      } else if (p.type === "kiosk") {
+        const kh = Math.round(7 * hS);
+        g.fillStyle = "#262038";
+        g.fillRect(p.x - 4, p.y - kh, 8, kh + 3);
+        g.fillStyle = p.color;
+        g.fillRect(p.x - 4, p.y - kh, 8, 2);
+        g.fillStyle = "#FFE082";
+        g.fillRect(p.x - 2, p.y - kh + 3, 4, 3);
+      } else if (p.type === "crates") {
+        g.fillStyle = "#4F3B2B"; g.fillRect(p.x - 3, p.y - 3, 4, 4);
+        g.fillStyle = "#6B4E37"; g.fillRect(p.x + 1, p.y - 2, 3, 3);
+      } else if (p.type === "holo_totem") {
+        const th = Math.round(11 * hS);
+        g.fillStyle = "#1E273B"; g.fillRect(p.x - 2, p.y - 2, 4, 4);
+        if (tick % 30 < 26) { g.fillStyle = p.color; g.fillRect(p.x - 2, p.y - th, 4, th - 2); }
+      } else if (p.type === "dumpster") {
+        g.fillStyle = "#22333B"; g.fillRect(p.x - 3, p.y - 3, 6, 4);
+        g.fillStyle = "#354F52"; g.fillRect(p.x - 3, p.y - 4, 6, 1);
+      } else if (p.type === "parked_car") {
+        g.fillStyle = "#090B12"; g.fillRect(p.x - 5, p.y - 3, 10, 6);
+        g.fillStyle = "#3D4A6B"; g.fillRect(p.x - 4, p.y - 2, 8, 4);
+        g.fillStyle = "#5B6D99"; g.fillRect(p.x - 2, p.y - 3, 4, 2);
+      }
+    }
+
+    function drawObstacle(g, obs, tick) {
+      const ox = Math.round(obs.x), oy = Math.round(obs.y);
+      const f = Math.floor(tick / 5) % 4;
+      if (obs.type === "crash") {
+        g.fillStyle = "rgba(8, 5, 10, 0.85)";
+        g.beginPath(); g.ellipse(ox, oy, 15, 10, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#6B2D48"; g.fillRect(ox - 10, oy - 4, 11, 6);
+        g.fillStyle = "#2F5878"; g.fillRect(ox + 1, oy - 2, 10, 6);
+        const cols = ["#FF2E4C", "#FF6B1A", "#FFD166", "#FF9F1C"];
+        g.fillStyle = cols[f]; g.fillRect(ox - 4, oy - 8 - (f % 2), 8, 7);
+        g.fillStyle = "#FFF3B0"; g.fillRect(ox - 2, oy - 6 - (f % 2), 4, 4);
+        const sy1 = oy - 11 - ((tick >> 1) % 12);
+        g.fillStyle = "rgba(65, 74, 96, 0.72)"; g.fillRect(ox - 3 + (f - 1), sy1, 6, 4);
+        g.fillStyle = tick % 14 < 7 ? "rgba(255,46,76,0.35)" : "rgba(0,245,212,0.30)";
+        g.beginPath(); g.arc(ox, oy, 13, 0, Math.PI * 2); g.fill();
+      } else if (obs.type === "flood") {
+        g.fillStyle = "rgba(8, 52, 82, 0.90)";
+        g.beginPath(); g.ellipse(ox, oy, 17, 11, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#00F5D4"; g.lineWidth = 1.5; g.stroke();
+        const r1 = 4 + ((tick >> 2) % 11);
+        g.strokeStyle = "rgba(180, 245, 255, 0.85)"; g.lineWidth = 1;
+        g.beginPath(); g.ellipse(ox, oy, r1, r1 * 0.6, 0, 0, Math.PI * 2); g.stroke();
+        const bob = Math.round(Math.sin(tick * 0.14));
+        g.fillStyle = "#FF9F1C"; g.fillRect(ox - 7, oy - 2 + bob, 5, 3);
+      } else if (obs.type === "barricade") {
+        g.fillStyle = "#090B12"; g.fillRect(ox - 14, oy - 5, 28, 10);
+        for (let sx = -13; sx < 13; sx += 4) {
+          g.fillStyle = ((sx + 13) / 4) % 2 === 0 ? "#FFB703" : "#1B2234";
+          g.fillRect(ox + sx, oy - 4, 3, 8);
+        }
+        g.fillStyle = "#FF5400"; g.fillRect(ox - 16, oy + 4, 3, 4); g.fillRect(ox + 13, oy + 4, 3, 4);
+        if (tick % 16 < 9) {
+          g.fillStyle = "#FFF3B0"; g.fillRect(ox - 9, oy - 7, 3, 3); g.fillRect(ox + 7, oy - 7, 3, 3);
+        }
+      } else {
+        g.fillStyle = "#04050A";
+        g.beginPath();
+        g.moveTo(ox - 13, oy - 2); g.lineTo(ox - 6, oy - 9); g.lineTo(ox + 7, oy - 8);
+        g.lineTo(ox + 14, oy + 1); g.lineTo(ox + 6, oy + 9); g.lineTo(ox - 8, oy + 7);
+        g.closePath(); g.fill();
+        g.strokeStyle = "#64748B"; g.lineWidth = 2; g.stroke();
+        g.strokeStyle = "#FF2E4C"; g.lineWidth = 1; g.setLineDash([3, 3]);
+        g.strokeRect(ox - 15, oy - 10, 30, 20); g.setLineDash([]);
+        if (tick % 20 < 8) {
+          g.strokeStyle = "#00F5D4"; g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(ox - 6, oy - 2); g.lineTo(ox + (f - 2) * 3, oy - 6); g.lineTo(ox + 6, oy + 1); g.stroke();
+        }
+      }
+    }
+
+    // TRUE 2.5D Multi-Slice Sprite-Stacked Vehicle (rotates smoothly along curve tangent + vertical 3D slices!)
+    function drawVehicle(g, v, p25d, tick, T) {
+      const vx = v.x, vy = v.y;
+      const ang = v.angle || 0;
+      const len = v.isAmbulance ? 14 : (v.isTruck ? 12 : 9.5);
+      const wid = v.isAmbulance ? 7.5 : (v.isTruck ? 6.5 : 5.4);
+      const sliceStep = 1.15 * (0.25 + 0.75 * p25d); // vertical extrusion per slice
+
+      // Helper to draw one rotated slice shifted upward by z pixels
+      function drawSlice(z, slLen, slWid, fill, stroke, offsetX) {
+        g.save();
+        g.translate(vx, vy - z);
+        g.rotate(ang);
+        g.fillStyle = fill;
+        g.fillRect(-slLen * 0.5 + (offsetX || 0), -slWid * 0.5, slLen, slWid);
+        if (stroke) {
+          g.strokeStyle = stroke;
+          g.lineWidth = 0.8;
+          g.strokeRect(-slLen * 0.5 + (offsetX || 0), -slWid * 0.5, slLen, slWid);
+        }
+        g.restore();
+      }
+
+      if (v.isGhost) {
+        // Semi-transparent crimson stacked silhouette for Naive counterfactual Ghost-Twin
+        g.save();
+        g.globalAlpha = 0.52;
+        drawSlice(0, len, wid, "rgba(255,42,133,0.35)", "#FF85B3");
+        drawSlice(sliceStep * 2, len, wid, "#FF2A85", "#FF85B3");
+        drawSlice(sliceStep * 4, len * 0.72, wid * 0.85, "#FF5C9E", null, -1);
+        g.restore();
+        return;
+      }
+
+      // Slice 0: Ground Contact Shadow
+      drawSlice(-0.8, len + 1.5, wid + 1.5, "rgba(3, 4, 10, 0.58)");
+
+      if (v.isAmbulance) {
+        // Directional twin headlight cone on wet asphalt
+        g.save();
+        g.translate(vx, vy);
+        g.rotate(ang);
+        g.fillStyle = "rgba(254, 240, 138, 0.22)";
+        g.beginPath(); g.moveTo(len * 0.45, -3); g.lineTo(28, -10); g.lineTo(28, 10); g.lineTo(len * 0.45, 3); g.closePath(); g.fill();
+        g.restore();
+
+        // Alternating red/cyan siren light pool on wet asphalt
+        const strobeRed = (tick >> 2) % 2 === 0;
+        g.fillStyle = strobeRed ? "rgba(255, 42, 85, 0.30)" : "rgba(0, 245, 212, 0.30)";
+        g.beginPath(); g.arc(vx, vy, 13, 0, Math.PI * 2); g.fill();
+
+        // Slice 1: Dark Tires & Undercarriage
+        drawSlice(sliceStep * 0.5, len - 1, wid + 0.6, "#0B0E17");
+        // Slice 2: Lower Chassis + Red EMS Side Stripe
+        drawSlice(sliceStep * 1.5, len, wid, "#CBD5E1", "#090B12");
+        drawSlice(sliceStep * 2.2, len, wid, "#E2E8F0");
+        // Slice 3: Red EMS Waist Stripe + Headlights/Taillights
+        drawSlice(sliceStep * 2.8, len, wid, "#FF2A55");
+        // Slice 4: Upper Box Body & Angled Dark Front Windshield
+        drawSlice(sliceStep * 3.8, len * 0.96, wid * 0.94, "#F8FAFC", "#090B12");
+        drawSlice(sliceStep * 4.2, 2.8, wid * 0.82, "#0F172A", null, len * 0.28); // windshield
+        // Slice 5: Pure-White Roof Cap + Red Medical Cross + 3D Alternating Strobe Bar
+        const roofZ = sliceStep * 5.0;
+        g.save();
+        g.translate(vx, vy - roofZ);
+        g.rotate(ang);
+        g.fillStyle = "#FFFFFF";
+        g.fillRect(-len * 0.46, -wid * 0.44, len * 0.86, wid * 0.88);
+        g.strokeStyle = "#090B12";
+        g.lineWidth = 0.8;
+        g.strokeRect(-len * 0.46, -wid * 0.44, len * 0.86, wid * 0.88);
+        // Red medical cross on rear roof
+        g.fillStyle = "#FF2A55";
+        g.fillRect(-len * 0.28, -1.0, 4.5, 2.0);
+        g.fillRect(-len * 0.28 + 1.25, -2.25, 2.0, 4.5);
+        // Alternating red/cyan 3D roof lightbar on cab
+        g.fillStyle = strobeRed ? "#FF2E4C" : "#00F5D4";
+        g.fillRect(len * 0.14, -wid * 0.36, 2.2, wid * 0.72);
+        // Bright headlights & tail lights
+        g.fillStyle = "#FEF08A";
+        g.fillRect(len * 0.42, -wid * 0.35, 1.2, 1.5);
+        g.fillRect(len * 0.42, wid * 0.35 - 1.5, 1.2, 1.5);
+        g.restore();
+      } else {
+        const pal = T.civCars[v.palIdx % T.civCars.length];
+        // Slice 1: Dark tires
+        drawSlice(sliceStep * 0.5, len - 1, wid + 0.4, "#0B0E17");
+        // Slice 2: Lower body chassis
+        drawSlice(sliceStep * 1.5, len, wid, pal.shade, "#090B12");
+        drawSlice(sliceStep * 2.3, len, wid, pal.body);
+        // Slice 3: Stepped Cabin + Dark Glass
+        drawSlice(sliceStep * 3.3, len * 0.62, wid * 0.84, "#0F172A", null, -0.4);
+        // Slice 4: Roof cap
+        drawSlice(sliceStep * 4.0, len * 0.48, wid * 0.78, pal.roof, "#090B12", -0.6);
+        // Headlights / Brake lights
+        g.save();
+        g.translate(vx, vy - sliceStep * 2.0);
+        g.rotate(ang);
+        g.fillStyle = v.braking ? "#FF1E42" : "#FEF08A";
+        const lx = v.braking ? -len * 0.5 : len * 0.44;
+        g.fillRect(lx, -wid * 0.32, 1.4, 1.4);
+        g.fillRect(lx, wid * 0.32 - 1.4, 1.4, 1.4);
+        g.restore();
+      }
+    }
+
+    function drawTram(g, tram) {
+      const pts = map.tramPoints;
+      if (!pts || pts.length < 2) return;
+      const scaled = tram.t * (pts.length - 1);
+      const idx = Math.min(pts.length - 2, Math.floor(scaled));
+      const frac = scaled - idx;
+      const p0 = pts[idx], p1 = pts[idx + 1];
+      const tx = p0.x + (p1.x - p0.x) * frac, ty = p0.y + (p1.y - p0.y) * frac;
+      g.save();
+      g.translate(tx, ty);
+      g.rotate(Math.atan2(p1.y - p0.y, p1.x - p0.x));
+      g.fillStyle = "rgba(0, 245, 212, 0.24)"; g.fillRect(-16, -5, 32, 10);
+      g.fillStyle = "#1E293B"; g.fillRect(-14, -3, 28, 6);
+      g.fillStyle = "#00F5D4"; g.fillRect(-12, -2, 24, 1);
+      g.fillStyle = "#FFE082"; for (let wx = -10; wx <= 8; wx += 5) g.fillRect(wx, 0, 3, 2);
+      g.restore();
+    }
+
+    // Crisp Screen-Space NUMERIC Hospital Badges (NO filling bars!)
+    function drawHospitalScreenOverlays(camObj, engine) {
+      const cam = camObj.cam;
+      const tick = engine.state.tick;
+      const viewLayerMode = engine.state.viewLayerMode;
+
+      map.hospitals.forEach(h => {
+        const sp = camObj.worldToScreen(h.x, h.y - h.d * 0.5 - h.h * cam.p25d);
+        if (sp.x < -50 || sp.x > VIEW_W + 50 || sp.y < 36 || sp.y > VIEW_H - 18) return;
+        const load = engine.state.hospitalLoads[h.id];
+        if (!load) return;
+
+        const cx = Math.round(sp.x);
+        const cy = Math.round(sp.y) - 10;
+        const effOcc = load.physicalOccupied + load.shadowReserved;
+        const isFull = effOcc >= h.totalBays;
+        const naiveOvr = load.naiveOccupied > h.totalBays;
+
+        const cardW = viewLayerMode === "DUEL" ? 132 : 112;
+        const cardH = 30;
+        const bx = cx - Math.floor(cardW * 0.5);
+        const by = cy - cardH;
+
+        ctx.fillStyle = "rgba(8, 12, 24, 0.94)";
+        ctx.fillRect(bx, by, cardW, cardH);
+        ctx.strokeStyle = isFull ? "#FF9F1C" : "#00F5D4";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx + 0.5, by + 0.5, cardW - 1, cardH - 1);
+
+        // Mini glowing red cross
+        ctx.fillStyle = "#FF2A55";
+        ctx.fillRect(bx + 5, by + 6, 7, 2.2);
+        ctx.fillRect(bx + 7.4, by + 3.6, 2.2, 7);
+
+        // Crisp 10px hospital name
+        ctx.font = "bold 10px monospace";
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillText(h.id + " " + h.shortName, bx + 16, by + 11);
+
+        // Pure NUMERIC bed capacity readout (NO progress bars!)
+        ctx.font = "bold 10px monospace";
+        ctx.fillStyle = isFull ? "#FF9F1C" : "#00F5D4";
+        const orText = "OR " + effOcc + "/" + h.totalBays;
+        ctx.fillText(orText, bx + 6, by + 24);
+
+        if (viewLayerMode !== "ADAPTIVE") {
+          ctx.fillStyle = naiveOvr && (tick % 18 < 9) ? "#FFFFFF" : "#FF2A85";
+          const naText = "NAIVE " + load.naiveOccupied + "/" + h.totalBays + (naiveOvr ? "!" : "");
+          ctx.fillText(naText, bx + 52, by + 24);
+        }
+      });
+    }
+
+    // Explicit Destination Pins showing WHICH ambulance is going there!
+    function drawDestinationPins(camObj, engine) {
+      const tick = engine.state.tick;
+      engine.state.ambulances.forEach(amb => {
+        if (!amb.destX || !amb.destY || amb.phase === "IDLE") return;
+        const sp = camObj.worldToScreen(amb.destX, amb.destY);
+        if (sp.x < 16 || sp.x > VIEW_W - 16 || sp.y < 36 || sp.y > VIEW_H - 20) return;
+        const isScene = amb.phase === "TO_SCENE";
+        const col = isScene ? "#FF9F1C" : "#00F5D4";
+        const px = Math.round(sp.x), py = Math.round(sp.y);
+        const bob = Math.round(Math.sin(tick * 0.10 + amb.index) * 2);
+
+        // Pulsing target ring on road/destination
+        const r = 7 + ((tick >> 2) % 8);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
+
+        // Destination flag pill showing WHICH ambulance is coming here
+        const label = amb.id + " > " + (isScene ? "SCENE" : amb.targetHospitalId);
+        const pw = 82, ph = 16;
+        const bx = px - Math.floor(pw * 0.5);
+        const by = py + 10 + bob;
+
+        ctx.fillStyle = "rgba(8, 10, 22, 0.94)";
+        ctx.fillRect(bx, by, pw, ph);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 0.5, by + 0.5, pw - 1, ph - 1);
+
+        ctx.font = "bold 9px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = col;
+        ctx.fillText(label, px, by + 11);
+      });
+    }
+
+    function drawObstacleScreenBadges(camObj, engine) {
+      const cam = camObj.cam;
+      if (cam.p25d > 0.65) return;
+      const BADGE_META = {
+        crash:     { txt: "CRASH", col: "#FF2E4C" },
+        flood:     { txt: "FLOOD", col: "#00F5D4" },
+        barricade: { txt: "BLOCK", col: "#FFB703" },
+        collapse:  { txt: "SINK",  col: "#C77DFF" }
+      };
+      Object.keys(engine.state.obstaclesByEdge).forEach(k => {
+        const obs = engine.state.obstaclesByEdge[k];
+        const sp = camObj.worldToScreen(obs.x, obs.y);
+        if (sp.x < 16 || sp.x > VIEW_W - 16 || sp.y < 36 || sp.y > VIEW_H - 20) return;
+        const m = BADGE_META[obs.type] || BADGE_META.crash;
+        const px = Math.round(sp.x), py = Math.round(sp.y);
+
+        ctx.fillStyle = m.col;
+        ctx.beginPath();
+        ctx.moveTo(px, py - 7); ctx.lineTo(px + 7, py); ctx.lineTo(px, py + 7); ctx.lineTo(px - 7, py);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = "rgba(8, 10, 20, 0.94)";
+        ctx.fillRect(px - 24, py - 24, 48, 14);
+        ctx.strokeStyle = m.col;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px - 23.5, py - 23.5, 47, 13);
+        ctx.font = "bold 9px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = m.col;
+        ctx.fillText(m.txt, px, py - 14);
+      });
+    }
+
+    // Crisp Pop-Out Clickable Ambulance Pin Badges in 2D Overview
+    function drawAmbulancePins(camObj, engine) {
+      const cam = camObj.cam;
+      const tick = engine.state.tick;
+
+      engine.state.ambulances.forEach(amb => {
+        const sp = camObj.worldToScreen(amb.x, amb.y);
+        if (sp.x < -30 || sp.x > VIEW_W + 30 || sp.y < -30 || sp.y > VIEW_H + 30) return;
+        const isFollowed = cam.followedAmbId === amb.id && cam.mode === "FOLLOW_25D";
+        const px = Math.round(sp.x), py = Math.round(sp.y);
+
+        if (cam.p25d < 0.72) {
+          const pulse = 11 + ((tick >> 2) % 12);
+          const accent = amb.reroutedCount > 0 ? "#FF9F1C" : "#00F5D4";
+          ctx.strokeStyle = accent;
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(px, py, pulse, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1.0;
+
+          const bob = Math.round(Math.sin(tick * 0.09 + amb.index * 1.4) * 2);
+          const pw = 76, ph = 20;
+          const bx = px - Math.floor(pw * 0.5);
+          const by = py - 36 + bob;
+
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.moveTo(px - 4, by + ph); ctx.lineTo(px + 4, by + ph); ctx.lineTo(px, py - 4);
+          ctx.closePath(); ctx.fill();
+
+          ctx.fillStyle = "#080C18";
+          ctx.fillRect(bx, by, pw, ph);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(bx + 0.5, by + 0.5, pw - 1, ph - 1);
+
+          // Red medical cross glyph
+          ctx.fillStyle = "#FF2A55";
+          ctx.fillRect(bx + 5, by + 8.5, 7, 2.5);
+          ctx.fillRect(bx + 7.2, by + 6.3, 2.5, 7);
+
+          ctx.font = "bold 10px monospace";
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(amb.id, bx + 15, by + 13);
+          ctx.fillStyle = accent;
+          ctx.fillText(amb.targetHospitalId || "", bx + 53, by + 13);
+        } else if (isFollowed) {
+          const bob = Math.round(Math.sin(tick * 0.12) * 2);
+          ctx.fillStyle = "#00F5D4";
+          ctx.fillRect(px - 5, py - 30 + bob, 10, 2);
+          ctx.fillRect(px - 3, py - 28 + bob, 6, 2);
+          ctx.fillRect(px - 1, py - 26 + bob, 2, 2);
+        }
+      });
+    }
+
+    function drawFollowMinimap(cam, engine) {
+      if (cam.p25d < 0.35) return;
+      const alpha = Math.min(0.94, (cam.p25d - 0.35) / 0.5);
+      const mw = 160, mh = 90;
+      const mx = VIEW_W - mw - 12, my = VIEW_H - mh - 42;
+      const sx = mw / map.worldW, sy = mh / map.worldH;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(9, 12, 24, 0.92)";
+      ctx.fillRect(mx, my - 15, mw, mh + 15);
+      ctx.strokeStyle = "#2D3B5E";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx + 0.5, my - 14.5, mw - 1, mh + 14);
+
+      ctx.font = "bold 9px monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#00F5D4";
+      ctx.fillText("TACTICAL RADAR", mx + 6, my - 4);
+
+      if (map.riverPoints && map.riverPoints.length > 1) {
+        ctx.strokeStyle = "#1B4F6C"; ctx.lineWidth = 3;
+        ctx.beginPath();
+        map.riverPoints.forEach((p, i) => {
+          if (i === 0) ctx.moveTo(mx + p.x * sx, my + p.y * sy);
+          else ctx.lineTo(mx + p.x * sx, my + p.y * sy);
+        });
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#33415C"; ctx.lineWidth = 1;
+      map.edges.forEach(e => {
+        const a = e.points[0], b = e.points[e.points.length - 1];
+        ctx.beginPath(); ctx.moveTo(mx + a.x * sx, my + a.y * sy); ctx.lineTo(mx + b.x * sx, my + b.y * sy); ctx.stroke();
+      });
+
+      map.hospitals.forEach(h => {
+        ctx.fillStyle = "#FF2A55";
+        ctx.fillRect(Math.round(mx + h.x * sx) - 2, Math.round(my + h.y * sy) - 2, 4, 4);
+      });
+      engine.state.ambulances.forEach(a => {
+        ctx.fillStyle = a.id === cam.followedAmbId ? "#FFFFFF" : "#00F5D4";
+        ctx.fillRect(Math.round(mx + a.x * sx) - 2, Math.round(my + a.y * sy) - 2, 4, 4);
+      });
+
+      const visW = (VIEW_W / cam.zoom) * sx;
+      const visH = (VIEW_H / cam.zoom) * sy;
+      ctx.strokeStyle = "#FF9F1C";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(mx + cam.x * sx - visW * 0.5, my + cam.y * sy - visH * 0.5, visW, visH);
+      ctx.restore();
+    }
+
+    function render(camObj, engine, hoveredEdgeIdx) {
+      const T = root.IntelliRoute.Theme.current;
+      const cam = camObj.cam;
+      const tick = engine.state.tick;
+      const viewLayerMode = engine.state.viewLayerMode;
+
+      ctx.fillStyle = T.groundDark;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      ctx.save();
+      ctx.translate(VIEW_W * 0.5, VIEW_H * 0.5);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.x, -cam.y);
+
+      ctx.drawImage(staticCanvas, 0, 0);
+
+      if (map.riverPoints) {
+        for (let i = 1; i < map.riverPoints.length; i++) {
+          const p = map.riverPoints[i];
+          const wave = ((tick + i * 17) % 40) - 20;
+          ctx.fillStyle = "rgba(0, 245, 212, 0.24)";
+          ctx.fillRect(Math.round(p.x - 6), Math.round(p.y + wave * 0.5), 12, 2);
+        }
+      }
+
+      assets.puddles.forEach(pd => {
+        ctx.fillStyle = "rgba(10, 20, 38, 0.72)";
+        ctx.beginPath(); ctx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, Math.PI * 2); ctx.fill();
+        const ph = (tick + pd.phase) % 45;
+        if (ph < 22) {
+          ctx.fillStyle = pd.glowColor; ctx.globalAlpha = 0.26;
+          ctx.fillRect(pd.x - 2, pd.y, 4, 1); ctx.globalAlpha = 1.0;
+        }
+        if (ph < 9 && cam.p25d > 0.4) {
+          ctx.strokeStyle = "rgba(160, 220, 255, 0.35)"; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.ellipse(pd.x, pd.y, 1 + ph * 0.4, 0.7 + ph * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+      });
+
+      if (viewLayerMode === "HEATMAP") {
+        map.edges.forEach((e, idx) => {
+          const load = engine.state.obstaclesByEdge[idx] ? 1.0 : Math.min(1, e.bprRatio + (engine.state.queueByEdge[idx] || 0) * 0.25);
+          const col = load > 0.75 ? "rgba(255,46,76,0.55)" : (load > 0.5 ? "rgba(255,159,28,0.45)" : "rgba(0,245,212,0.30)");
+          drawPolyline(ctx, e.points, e.width * 0.7, col);
+        });
+      }
+
+      if (hoveredEdgeIdx !== null && map.edges[hoveredEdgeIdx]) {
+        const he = map.edges[hoveredEdgeIdx];
+        const hasObs = !!engine.state.obstaclesByEdge[hoveredEdgeIdx];
+        drawPolyline(ctx, he.points, he.width + 4, hasObs ? "rgba(56, 239, 125, 0.55)" : "rgba(255, 159, 28, 0.55)");
+      }
+
+      // Active Route Polylines
+      if (viewLayerMode !== "ADAPTIVE") {
+        engine.state.ghostTwins.forEach(g => {
+          if (!g.pathEdges || g.pathIdx >= g.pathEdges.length) return;
+          for (let k = g.pathIdx; k < g.pathEdges.length; k++) {
+            const e = map.edges[g.pathEdges[k].edgeIndex];
+            drawPolyline(ctx, e.points, 2.5, "rgba(255, 42, 133, 0.48)", [4, 4]);
+          }
+        });
+      }
+      if (viewLayerMode !== "NAIVE") {
+        engine.state.ambulances.forEach(a => {
+          if (!a.pathEdges || a.pathIdx >= a.pathEdges.length) return;
+          const isFocus = cam.followedAmbId === a.id;
+          for (let k = a.pathIdx; k < a.pathEdges.length; k++) {
+            const e = map.edges[a.pathEdges[k].edgeIndex];
+            drawPolyline(ctx, e.points, isFocus ? 3.5 : 2.2, isFocus ? "rgba(0, 245, 212, 0.90)" : "rgba(0, 245, 212, 0.45)");
+          }
+        });
+      }
+
+      drawTram(ctx, engine.state.tram);
+
+      // Frustum-culled Painter's Y-Sorted Entities
+      const halfW = (VIEW_W * 0.5) / cam.zoom + 80;
+      const halfH = (VIEW_H * 0.5) / cam.zoom + 80;
+      const minX = cam.x - halfW, maxX = cam.x + halfW;
+      const minY = cam.y - halfH, maxY = cam.y + halfH;
+
+      const drawList = [];
+      assets.buildings.forEach(b => {
+        if (b.x + b.w < minX || b.x > maxX || b.y + b.d < minY || b.y - b.h > maxY) return;
+        drawList.push({ sortY: b.y + b.d, kind: "building", data: b });
+      });
+      map.hospitals.forEach(h => drawList.push({ sortY: h.y + h.d * 0.5 + 2, kind: "hospital", data: h }));
+      map.stations.forEach(s => drawList.push({ sortY: s.y + 8, kind: "station", data: s }));
+      assets.props.forEach(p => {
+        if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) return;
+        drawList.push({ sortY: p.y + 1, kind: "prop", data: p });
+      });
+      Object.keys(engine.state.obstaclesByEdge).forEach(k => {
+        const obs = engine.state.obstaclesByEdge[k];
+        drawList.push({ sortY: obs.y + 4, kind: "obstacle", data: obs });
+      });
+      engine.state.civilians.forEach(c => {
+        if (c.x < minX || c.x > maxX || c.y < minY || c.y > maxY) return;
+        drawList.push({ sortY: c.y + 2, kind: "vehicle", data: c });
+      });
+      if (viewLayerMode !== "ADAPTIVE") {
+        engine.state.ghostTwins.forEach(g => drawList.push({ sortY: g.y + 2.5, kind: "vehicle", data: Object.assign({}, g, { isAmbulance: true, isGhost: true }) }));
+      }
+      if (viewLayerMode !== "NAIVE") {
+        engine.state.ambulances.forEach(a => drawList.push({ sortY: a.y + 3, kind: "vehicle", data: Object.assign({}, a, { isAmbulance: true, isGhost: false }) }));
+      }
+
+      drawList.sort((a, b) => a.sortY - b.sortY);
+      for (let i = 0; i < drawList.length; i++) {
+        const item = drawList[i];
+        if (item.kind === "building") drawCyberBuilding(ctx, item.data, cam.p25d, tick, T);
+        else if (item.kind === "hospital") drawHospitalBuilding(ctx, item.data, cam.p25d, tick, T);
+        else if (item.kind === "station") drawStation(ctx, item.data, cam.p25d, T);
+        else if (item.kind === "prop") drawProp(ctx, item.data, cam.p25d, tick);
+        else if (item.kind === "obstacle") drawObstacle(ctx, item.data, tick);
+        else if (item.kind === "vehicle") drawVehicle(ctx, item.data, cam.p25d, tick, T);
+      }
+
+      ctx.restore();
+
+      // 2-Layer Slanted Rain Pass (NO flawed parallax skyline!)
+      ctx.save();
+      const camDriftX = cam.x * 0.55, camDriftY = cam.y * 0.55;
+      ctx.lineWidth = 1.2;
+      for (let pass = 0; pass < 2; pass++) {
+        const isFg = pass === 1;
+        ctx.strokeStyle = isFg ? "rgba(155, 220, 255, 0.30)" : "rgba(110, 165, 210, 0.14)";
+        ctx.beginPath();
+        for (let i = 0; i < rainDrops.length; i++) {
+          const r = rainDrops[i];
+          if (r.fg !== isFg) continue;
+          const rx = ((r.x - tick * 1.8 * r.layer - camDriftX * r.layer) % VIEW_W + VIEW_W) % VIEW_W;
+          const ry = ((r.y + tick * r.spd * r.layer - camDriftY * r.layer) % VIEW_H + VIEW_H) % VIEW_H;
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 3, ry + r.len);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Subtle Edge Vignette
+      const vig = ctx.createRadialGradient(VIEW_W * 0.5, VIEW_H * 0.5, VIEW_H * 0.40, VIEW_W * 0.5, VIEW_H * 0.5, VIEW_W * 0.66);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(5, 7, 18, 0.42)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      // Crisp Screen-Space Tactical Overlays (Obstacle Badges -> Destination Pins -> Hospital Numbers -> Ambulance Pins -> Minimap)
+      drawObstacleScreenBadges(camObj, engine);
+      if (viewLayerMode !== "NAIVE") drawDestinationPins(camObj, engine);
+      drawHospitalScreenOverlays(camObj, engine);
+      if (viewLayerMode !== "NAIVE") drawAmbulancePins(camObj, engine);
+      drawFollowMinimap(cam, engine);
+    }
+
+    return { VIEW_W, VIEW_H, bakeStaticLayer, render };
+  }
+
+  root.IntelliRoute.Renderer25D = { VIEW_W, VIEW_H, createRenderer };
+})(window);
+
+</script>
+<script>
+// === MODULE: app_controller.js ===
+/**
+ * app_controller.js — Clean Minimal HUD, Static Route Length & Delta Readout, Plug-and-Play API
+ * Round 3 Upgrades:
+ * - Static planned route length (`ROUTE: 1420m`) + live reroute delta (`DELTA: +380m` / `0m`)
+ * - Zero road-building overlap audit exported on window.__TELEMETRY__.overlaps
+ */
+(function (root) {
+  "use strict";
+  root.IntelliRoute = root.IntelliRoute || {};
+
+  function findNearestEdge(map, wx, wy, maxDist) {
+    let bestIdx = null;
+    let bestD = maxDist;
+    for (let i = 0; i < map.edges.length; i++) {
+      const e = map.edges[i];
+      if (e.aabb && (wx < e.aabb.minX - maxDist || wx > e.aabb.maxX + maxDist || wy < e.aabb.minY - maxDist || wy > e.aabb.maxY + maxDist)) {
+        continue;
+      }
+      const pts = e.points;
+      for (let j = 1; j < pts.length; j++) {
+        const ax = pts[j - 1].x, ay = pts[j - 1].y;
+        const bx = pts[j].x, by = pts[j].y;
+        const dx = bx - ax, dy = by - ay;
+        const l2 = dx * dx + dy * dy || 1;
+        let t = ((wx - ax) * dx + (wy - ay) * dy) / l2;
+        t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(wx - (ax + t * dx), wy - (ay + t * dy));
+        if (d < bestD) { bestD = d; bestIdx = i; }
+      }
+    }
+    return bestIdx;
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  // Programmatic verification that ZERO buildings or hospitals touch any road centerline
+  function auditRoadOverlaps(map, assets) {
+    const distToPoly = root.IntelliRoute.MapBuilder.distToPolyline;
+    let buildingOverlaps = 0;
+    let hospitalOverlaps = 0;
+    assets.buildings.forEach(b => {
+      const cx = b.x + b.w * 0.5, cy = b.y + b.d * 0.5;
+      const rad = Math.min(b.w, b.d) * 0.45;
+      for (let i = 0; i < map.edges.length; i++) {
+        if (distToPoly(cx, cy, map.edges[i].points) < map.edges[i].width * 0.5 + rad) {
+          buildingOverlaps++; break;
+        }
+      }
+    });
+    map.hospitals.forEach(h => {
+      const rad = Math.min(h.w, h.d) * 0.45;
+      for (let i = 0; i < map.edges.length; i++) {
+        if (distToPoly(h.x, h.y, map.edges[i].points) < map.edges[i].width * 0.5 + rad) {
+          hospitalOverlaps++; break;
+        }
+      }
+    });
+    return { buildingOverlaps, hospitalOverlaps };
+  }
+
+  function bootApp() {
+    const canvas = document.getElementById("city-canvas");
+    if (!canvas) return;
+
+    const elAlert = document.getElementById("hud-alert-banner");
+    function showErrorToast(msg) {
+      if (!elAlert) return;
+      elAlert.textContent = msg;
+      elAlert.style.borderColor = "#FF2E4C";
+      elAlert.style.color = "#FF2E4C";
+      elAlert.style.opacity = "1";
+    }
+
+    const themeScript = document.getElementById("contract-theme-palette");
+    if (themeScript && themeScript.textContent.trim()) {
+      try { root.IntelliRoute.Theme.apply(JSON.parse(themeScript.textContent)); }
+      catch (err) { showErrorToast("THEME JSON ERROR: " + err.message); }
+    }
+
+    let map = root.IntelliRoute.MapBuilder.buildDefaultBabEzzouarMap();
+    const mapScript = document.getElementById("contract-city-map");
+    if (mapScript && mapScript.textContent.trim()) {
+      try { map = root.IntelliRoute.MapBuilder.ingestExternalCityMap(JSON.parse(mapScript.textContent)); }
+      catch (err) { showErrorToast("MAP JSON ERROR: " + err.message); }
+    }
+
+    let assets = root.IntelliRoute.AssetGenerator.generateCityAssets(map);
+    let engine = root.IntelliRoute.RoutingEngine.createEngine(map);
+    let renderer = root.IntelliRoute.Renderer25D.createRenderer(canvas, map, assets);
+    let camCtrl = root.IntelliRoute.CameraController.createCamera(renderer.VIEW_W, renderer.VIEW_H, map.worldW, map.worldH);
+
+    const traceScript = document.getElementById("contract-sim-trace");
+    if (traceScript && traceScript.textContent.trim()) {
+      try { engine.loadExternalTrace(JSON.parse(traceScript.textContent)); }
+      catch (err) { showErrorToast("TRACE JSON ERROR: " + err.message); }
+    }
+
+    let staticCounts = {
+      roadCount: map.edges.length,
+      roundaboutCount: map.nodes.filter(n => n.isRoundabout).length,
+      buildingCount: assets.buildings.length,
+      propCount: assets.props.length,
+      puddleCount: assets.puddles.length,
+      hospitalCount: map.hospitals.length,
+      overlaps: auditRoadOverlaps(map, assets)
+    };
+
+    let hoveredEdgeIdx = null;
+    let lastTs = performance.now();
+    let rafId = null;
+
+    const elTime = document.getElementById("stat-time-val");
+    const elUnit = document.getElementById("stat-unit-val");
+    const elRoute = document.getElementById("stat-route-val");
+    const elDelta = document.getElementById("stat-delta-val");
+    const elStatus = document.getElementById("stat-status");
+    const elKpiOvr = document.getElementById("kpi-ovr-val");
+    const elKpiReroute = document.getElementById("kpi-reroute-val");
+    const elCamLabel = document.getElementById("cam-label");
+    const elObsType = document.getElementById("obs-type-label");
+    const elLayerLabel = document.getElementById("layer-label");
+    const elMuteBtn = document.getElementById("mute-pill");
+    const elAmbBtns = document.querySelectorAll("[data-amb-id]");
+
+    function syncHud() {
+      const st = engine.state;
+      const focusAmb = st.ambulances.find(a => a.id === camCtrl.cam.followedAmbId) || st.ambulances[0];
+
+      if (elTime) elTime.textContent = formatTime(st.simSeconds);
+      if (elUnit && focusAmb) {
+        const destStr = focusAmb.phase === "TO_SCENE" ? "SCENE" : (focusAmb.targetHospitalId || "H1");
+        elUnit.textContent = focusAmb.id + " > " + destStr;
+      }
+      // STATIC total planned route length in meters (does NOT move/count down!) + exact live delta!
+      if (elRoute && focusAmb) {
+        elRoute.textContent = focusAmb.plannedRouteM + "m";
+      }
+      if (elDelta && focusAmb) {
+        const d = focusAmb.routeDeltaM || 0;
+        if (d === 0) {
+          elDelta.textContent = "0m";
+          elDelta.style.color = "#94A3B8";
+        } else if (d > 0) {
+          elDelta.textContent = "+" + d + "m";
+          elDelta.style.color = "#FF9F1C";
+        } else {
+          elDelta.textContent = d + "m";
+          elDelta.style.color = "#38EF7D";
+        }
+      }
+      if (elStatus && focusAmb) {
+        elStatus.textContent = focusAmb.statusTag;
+        elStatus.className = "stat-tag" + (focusAmb.reroutedCount > 0 ? " rerouted" : "");
+      }
+      if (elKpiOvr) elKpiOvr.textContent = st.kpis.adaptiveOverflows + " vs " + st.kpis.naiveOverflows;
+      if (elKpiReroute) elKpiReroute.textContent = String(st.kpis.adaptiveReroutes);
+      if (elCamLabel) {
+        elCamLabel.textContent = camCtrl.cam.mode === "OVERVIEW_2D"
+          ? "VIEW: 2D MAP [V]"
+          : "VIEW: 2.5D " + (camCtrl.cam.followedAmbId || "FREE") + " [V]";
+      }
+      if (elObsType) elObsType.textContent = "HAZARD: " + st.selectedObstacleType.toUpperCase() + " [O]";
+      if (elLayerLabel) elLayerLabel.textContent = "MODE: " + st.viewLayerMode + " [D]";
+      if (elMuteBtn && root.IntelliRoute.AudioSFX) {
+        elMuteBtn.textContent = root.IntelliRoute.AudioSFX.isMuted() ? "SFX: OFF [M]" : "SFX: ON [M]";
+      }
+      if (elAlert) {
+        if (st.alerts.length > 0) {
+          elAlert.textContent = st.alerts[0].text;
+          elAlert.style.borderColor = st.alerts[0].color;
+          elAlert.style.color = st.alerts[0].color;
+          elAlert.style.opacity = "1";
+        } else {
+          elAlert.style.opacity = "0";
+        }
+      }
+      elAmbBtns.forEach(btn => {
+        btn.classList.toggle("active", camCtrl.cam.mode === "FOLLOW_25D" && camCtrl.cam.followedAmbId === btn.dataset.ambId);
+      });
+    }
+
+    const telemetry = {};
+    function updateTelemetry() {
+      const focusAmb = engine.state.ambulances.find(a => a.id === camCtrl.cam.followedAmbId) || engine.state.ambulances[0];
+      telemetry.booted = true;
+      telemetry.corridor = map.meta.corridor;
+      telemetry.worldSize = [map.worldW, map.worldH];
+      telemetry.viewportSize = [renderer.VIEW_W, renderer.VIEW_H];
+      telemetry.roadCount = staticCounts.roadCount;
+      telemetry.roundaboutCount = staticCounts.roundaboutCount;
+      telemetry.buildingCount = staticCounts.buildingCount;
+      telemetry.propCount = staticCounts.propCount;
+      telemetry.puddleCount = staticCounts.puddleCount;
+      telemetry.hospitalCount = staticCounts.hospitalCount;
+      telemetry.overlaps = staticCounts.overlaps;
+      telemetry.ambulanceCount = engine.state.ambulances.length;
+      telemetry.cameraMode = camCtrl.cam.mode;
+      telemetry.followedAmbId = camCtrl.cam.followedAmbId;
+      telemetry.zoom = Number(camCtrl.cam.zoom.toFixed(3));
+      telemetry.p25d = Number(camCtrl.cam.p25d.toFixed(3));
+      telemetry.activeObstacles = Object.keys(engine.state.obstaclesByEdge).length;
+      telemetry.selectedObstacleType = engine.state.selectedObstacleType;
+      telemetry.viewLayerMode = engine.state.viewLayerMode;
+      telemetry.adaptiveReroutes = engine.state.kpis.adaptiveReroutes;
+      telemetry.focusPlannedRouteM = focusAmb ? focusAmb.plannedRouteM : 0;
+      telemetry.focusRouteDeltaM = focusAmb ? focusAmb.routeDeltaM : 0;
+      telemetry.tick = engine.state.tick;
+      root.__TELEMETRY__ = telemetry;
+    }
+
+    function rebindMap(newMap) {
+      map = newMap;
+      assets = root.IntelliRoute.AssetGenerator.generateCityAssets(map);
+      engine = root.IntelliRoute.RoutingEngine.createEngine(map);
+      renderer = root.IntelliRoute.Renderer25D.createRenderer(canvas, map, assets);
+      camCtrl = root.IntelliRoute.CameraController.createCamera(renderer.VIEW_W, renderer.VIEW_H, map.worldW, map.worldH);
+      hoveredEdgeIdx = null;
+      staticCounts = {
+        roadCount: map.edges.length,
+        roundaboutCount: map.nodes.filter(n => n.isRoundabout).length,
+        buildingCount: assets.buildings.length,
+        propCount: assets.props.length,
+        puddleCount: assets.puddles.length,
+        hospitalCount: map.hospitals.length,
+        overlaps: auditRoadOverlaps(map, assets)
+      };
+      syncHud();
+      updateTelemetry();
+    }
+
+    const onMouseMove = e => {
+      const coords = camCtrl.clientToCoords(canvas, e.clientX, e.clientY);
+      if (camCtrl.cam.isDragging) {
+        const dx = e.clientX - camCtrl.cam.dragStartX;
+        const dy = e.clientY - camCtrl.cam.dragStartY;
+        if (Math.hypot(dx, dy) > 4) {
+          camCtrl.cam.dragMoved = true;
+          if (camCtrl.cam.mode !== "OVERVIEW_2D") {
+            camCtrl.cam.mode = "FREE_25D";
+            camCtrl.cam.followedAmbId = null;
+            camCtrl.cam.targetX -= (dx * coords.scaleX) / camCtrl.cam.zoom;
+            camCtrl.cam.targetY -= (dy * coords.scaleY) / camCtrl.cam.zoom;
+          }
+          camCtrl.cam.dragStartX = e.clientX;
+          camCtrl.cam.dragStartY = e.clientY;
+        }
+        return;
+      }
+      const hitPin = camCtrl.hitTestAmbulancePin(coords.sx, coords.sy, engine.state.ambulances);
+      if (hitPin) {
+        canvas.style.cursor = "pointer";
+        hoveredEdgeIdx = null;
+      } else {
+        const eIdx = findNearestEdge(map, coords.wx, coords.wy, 16 / Math.max(0.5, camCtrl.cam.zoom));
+        hoveredEdgeIdx = eIdx;
+        canvas.style.cursor = eIdx !== null ? "crosshair" : "grab";
+      }
+    };
+
+    const onMouseDown = e => {
+      if (e.button === 2) return;
+      camCtrl.cam.isDragging = true;
+      camCtrl.cam.dragMoved = false;
+      camCtrl.cam.dragStartX = e.clientX;
+      camCtrl.cam.dragStartY = e.clientY;
+    };
+
+    const onMouseUp = e => {
+      if (!camCtrl.cam.isDragging) return;
+      const wasDrag = camCtrl.cam.dragMoved;
+      camCtrl.cam.isDragging = false;
+      if (wasDrag || e.target !== canvas || e.button === 2) return;
+
+      const coords = camCtrl.clientToCoords(canvas, e.clientX, e.clientY);
+      const hitAmb = camCtrl.hitTestAmbulancePin(coords.sx, coords.sy, engine.state.ambulances);
+      if (hitAmb) {
+        camCtrl.followAmbulance(hitAmb.id);
+        syncHud();
+        updateTelemetry();
+        return;
+      }
+      const eIdx = findNearestEdge(map, coords.wx, coords.wy, 18 / Math.max(0.5, camCtrl.cam.zoom));
+      if (eIdx !== null) {
+        engine.toggleObstacleOnEdge(eIdx);
+        syncHud();
+        updateTelemetry();
+      }
+    };
+
+    const onContextMenu = e => { e.preventDefault(); camCtrl.toggleMode("AMB-1"); syncHud(); updateTelemetry(); };
+    const onWheel = e => {
+      e.preventDefault();
+      const coords = camCtrl.clientToCoords(canvas, e.clientX, e.clientY);
+      camCtrl.adjustZoom(e.deltaY, coords.wx, coords.wy);
+      syncHud();
+      updateTelemetry();
+    };
+
+    const onKeyDown = e => {
+      const k = e.key.toLowerCase();
+      if (k === "v" || k === " " || k === "escape") {
+        e.preventDefault();
+        if (k === "escape") camCtrl.setOverviewMode();
+        else camCtrl.toggleMode("AMB-1");
+      } else if (k === "1") camCtrl.followAmbulance("AMB-1");
+      else if (k === "2") camCtrl.followAmbulance("AMB-2");
+      else if (k === "3") camCtrl.followAmbulance("AMB-3");
+      else if (k === "4") camCtrl.followAmbulance("AMB-4");
+      else if (k === "o") {
+        const types = engine.OBSTACLE_TYPES;
+        engine.state.selectedObstacleType = types[(types.indexOf(engine.state.selectedObstacleType) + 1) % types.length];
+      } else if (k === "c") engine.clearAllObstacles();
+      else if (k === "d") {
+        const modes = ["DUEL", "ADAPTIVE", "NAIVE", "HEATMAP"];
+        engine.state.viewLayerMode = modes[(modes.indexOf(engine.state.viewLayerMode) + 1) % modes.length];
+      } else if (k === "p") engine.state.paused = !engine.state.paused;
+      else if (k === "m") root.IntelliRoute.AudioSFX.toggleMute();
+      syncHud();
+      updateTelemetry();
+    };
+
+    const onDragOver = e => e.preventDefault();
+    const onDrop = e => {
+      e.preventDefault();
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file || !file.name.endsWith(".json")) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed.ticks && Array.isArray(parsed.ticks)) {
+            engine.loadExternalTrace(parsed);
+            syncHud(); updateTelemetry();
+          } else if (parsed.districts || parsed.asphaltMain) {
+            root.IntelliRoute.Theme.apply(parsed);
+            renderer.bakeStaticLayer();
+          } else if (parsed.nodes && parsed.edges) {
+            rebindMap(root.IntelliRoute.MapBuilder.ingestExternalCityMap(parsed));
+          } else {
+            showErrorToast("UNRECOGNIZED JSON CONTRACT");
+          }
+        } catch (err) {
+          showErrorToast("JSON PARSE ERROR: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    canvas.addEventListener("mousemove", onMouseMove);
+    canvas.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mouseup", onMouseUp);
+    canvas.addEventListener("contextmenu", onContextMenu);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("drop", onDrop);
+
+    const bindClick = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", () => { fn(); syncHud(); updateTelemetry(); });
+    };
+    bindClick("cam-pill", () => camCtrl.toggleMode("AMB-1"));
+    bindClick("obs-pill", () => {
+      const types = engine.OBSTACLE_TYPES;
+      engine.state.selectedObstacleType = types[(types.indexOf(engine.state.selectedObstacleType) + 1) % types.length];
+    });
+    bindClick("clear-pill", () => engine.clearAllObstacles());
+    bindClick("layer-pill", () => {
+      const modes = ["DUEL", "ADAPTIVE", "NAIVE", "HEATMAP"];
+      engine.state.viewLayerMode = modes[(modes.indexOf(engine.state.viewLayerMode) + 1) % modes.length];
+    });
+    bindClick("mute-pill", () => root.IntelliRoute.AudioSFX.toggleMute());
+
+    elAmbBtns.forEach(btn => {
+      btn.addEventListener("click", () => { camCtrl.followAmbulance(btn.dataset.ambId); syncHud(); updateTelemetry(); });
+    });
+
+    function destroy() {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      canvas.removeEventListener("mousemove", onMouseMove);
+      canvas.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
+      canvas.removeEventListener("contextmenu", onContextMenu);
+      canvas.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("drop", onDrop);
+    }
+
+    root.IntelliRouteAPI = {
+      getMap: () => map,
+      getEngine: () => engine,
+      getCamera: () => camCtrl,
+      setOverview: () => { camCtrl.setOverviewMode(); syncHud(); updateTelemetry(); },
+      followUnit: (id) => { camCtrl.followAmbulance(id); syncHud(); updateTelemetry(); },
+      placeObstacle: (edgeIdx, type) => { const r = engine.toggleObstacleOnEdge(edgeIdx, type); syncHud(); updateTelemetry(); return r; },
+      clearObstacles: () => { engine.clearAllObstacles(); syncHud(); updateTelemetry(); },
+      setLayerMode: (mode) => { engine.state.viewLayerMode = mode; syncHud(); updateTelemetry(); },
+      applyTheme: (themeJson) => { root.IntelliRoute.Theme.apply(themeJson); renderer.bakeStaticLayer(); },
+      loadMap: (mapJson) => { rebindMap(root.IntelliRoute.MapBuilder.ingestExternalCityMap(mapJson)); },
+      loadTrace: (traceJson) => { engine.loadExternalTrace(traceJson); syncHud(); updateTelemetry(); },
+      stepTicks: (n) => {
+        for (let i = 0; i < n; i++) {
+          engine.step(1 / 60);
+          camCtrl.update(1 / 60, engine.state.ambulances);
+        }
+        renderer.render(camCtrl, engine, hoveredEdgeIdx);
+        syncHud();
+        updateTelemetry();
+      },
+      destroy
+    };
+
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      engine.step(dt);
+      camCtrl.update(dt, engine.state.ambulances);
+      renderer.render(camCtrl, engine, hoveredEdgeIdx);
+      if (engine.state.tick % 6 === 0) syncHud();
+      updateTelemetry();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    syncHud();
+    updateTelemetry();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("load", bootApp);
+})(window);
+
+</script>
+</body>
+</html>

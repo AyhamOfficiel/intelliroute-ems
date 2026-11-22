@@ -45,7 +45,7 @@ def main() -> int:
     print("  PASS: JSON contracts valid")
 
     print("[3/3] Running Pytest & Hypothesis OR Invariant Suite...")
-    res = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=ROOT)
+    res = subprocess.run([sys.executable, "-m", "pytest", "-q"], check=False, cwd=ROOT)
     if res.returncode != 0:
         print("[GOLDFISH FAIL] OR invariant or unit test failed.")
         return res.returncode

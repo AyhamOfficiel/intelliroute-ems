@@ -5,3 +5,9 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+dist/
+.codegraph/
+*.log
+data/sim_data.json
+intelliroute-ems-main/
+.planning/
