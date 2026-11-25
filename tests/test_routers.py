@@ -459,3 +459,79 @@ def test_seam_snapshot_projection_for_naive():
     # Original snapshot remains unmutated
     assert snap["ambulances"][0]["state"] == "DISPATCHED_TO_SCENE"
 
+
+def test_hospital_mean_treatment_s_propagation():
+    """Per-hospital mean_treatment_s is preserved in snapshot and used on bay admission."""
+    from src.sim_engine import advance_world, make_initial_snapshot
+
+    map_data = {
+        "nodes": {"H": {"id": "H"}},
+        "adjacency": {"H": []},
+        "hospitals": {
+            "H4": {
+                "id": "H4",
+                "node_id": "H",
+                "total_bays": 2,
+                "mean_treatment_s": 1500.0,
+                "physical_occupied": 0,
+                "remaining_treatment_seconds": [],
+            }
+        },
+        "stations": {"S1": {"node_id": "H"}},
+    }
+    sched = (({"id": "INC-1", "spawn_tick": 0, "node_id": "H", "severity": 2, "stabilization_ticks": 1},), ())
+    inc_meta = {"INC-1": {"id": "INC-1", "spawn_tick": 0, "severity": 2}}
+
+    snap = make_initial_snapshot(map_data, sched)
+    assert snap["hospitals"]["H4"]["mean_treatment_s"] == 1500.0
+
+    amb = snap["ambulances"][0]
+    amb["state"] = "EN_ROUTE_TO_HOSPITAL"
+    amb["target_hospital_id"] = "H4"
+    amb["target_incident_id"] = "INC-1"
+    amb["remaining_path"] = ["H"]
+
+    snap = advance_world(snap, [], 30.0, sched, [], inc_meta)
+    # 1500.0 appended on admission, then decayed by dt_seconds (30.0) in step 4
+    assert snap["hospitals"]["H4"]["remaining_treatment_seconds"] == [1470.0]
+
+
+def test_hospital_queue_wait_depth_aware():
+    """Saturated ER assigns depth-aware queue wait matching ARCHITECTURE.md Section 2.2."""
+    from src.sim_engine import advance_world, make_initial_snapshot
+
+    map_data = {
+        "nodes": {"H": {"id": "H"}},
+        "adjacency": {"H": []},
+        "hospitals": {
+            "H4": {
+                "id": "H4",
+                "node_id": "H",
+                "total_bays": 2,
+                "mean_treatment_s": 1500.0,
+                "physical_occupied": 2,
+                "remaining_treatment_seconds": [60.0, 120.0],
+            }
+        },
+        "stations": {"S1": {"node_id": "H"}},
+    }
+    sched = ((), ())
+    snap = make_initial_snapshot(map_data, sched)
+
+    for idx in range(3):
+        amb = snap["ambulances"][idx]
+        amb["state"] = "EN_ROUTE_TO_HOSPITAL"
+        amb["target_hospital_id"] = "H4"
+        amb["target_incident_id"] = f"INC-{idx + 1}"
+        amb["remaining_path"] = ["H"]
+
+    snap = advance_world(snap, [], 30.0, sched, [], {})
+    # Remaining queue_wait_remaining_s after initial dt=30.0 decay:
+    # AMB-1 (idx=0): 60.0 - 30.0 = 30.0
+    # AMB-2 (idx=1): 120.0 - 30.0 = 90.0
+    # AMB-3 (idx=2): 120.0 + (2 // 2) * 1500.0 - 30.0 = 1590.0
+    assert snap["ambulances"][0]["queue_wait_remaining_s"] == 30.0
+    assert snap["ambulances"][1]["queue_wait_remaining_s"] == 90.0
+    assert snap["ambulances"][2]["queue_wait_remaining_s"] == 1590.0
+
+
