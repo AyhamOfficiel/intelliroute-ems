@@ -70,6 +70,7 @@ REROUTE_COOLDOWN_TICKS: int = 3
 
 # planning/brainstorm/DECISIONS.md:37
 TIE_DECIMALS: int = 6
+UNREACHABLE_PENALTY: float = 1e9  # finite stand-in for infinite cost, far above any real cost
 
 # Alias mappings (planning/brainstorm/DECISIONS.md:53, planning/parts/PART-00-contract.md:73-74)
 STATE_ALIASES: dict[str, str] = {
@@ -345,10 +346,19 @@ def solve_assignment(
         return []
 
     cost_matrix = np.array(cost, dtype=float)
+    # Unreachable pairs (infinite cost) must not reach the solver: scipy raises
+    # "cost matrix is infeasible" when a row has no finite option. Use a huge finite
+    # penalty instead and leave such pairings unassigned in the result.
+    unreachable = ~np.isfinite(cost_matrix)
+    cost_matrix = np.where(unreachable, UNREACHABLE_PENALTY, cost_matrix)
     cost_matrix = np.round(cost_matrix, TIE_DECIMALS)
 
     row_ind, col_ind = linear_sum_assignment(cost_matrix)
-    matches = [(row_ids[r], col_ids[c]) for r, c in zip(row_ind, col_ind)]
+    matches = [
+        (row_ids[r], col_ids[c])
+        for r, c in zip(row_ind, col_ind)
+        if not unreachable[r, c]
+    ]
     matches.sort(key=lambda m: m[0])
     return matches
 
