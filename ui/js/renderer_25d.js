@@ -790,27 +790,55 @@
       });
     }
 
+    // Pixel-art SOS pinpoint sprite for active emergency scenes
+    function drawPixelSosPin(px, py, bob, tick) {
+      const x = px - 9;
+      const y = py - 28 + bob;
+      const blink = (tick % 24) < 12;
+      const bg = blink ? "#FF2A55" : "#FF6B1A";
+      // Pixel teardrop/shield silhouette (18x20)
+      ctx.fillStyle = "#080B18";
+      ctx.fillRect(x + 2, y, 14, 14);
+      ctx.fillRect(x, y + 2, 18, 10);
+      ctx.fillRect(x + 4, y + 14, 10, 3);
+      ctx.fillRect(x + 7, y + 17, 4, 3);
+      // Inner fill
+      ctx.fillStyle = bg;
+      ctx.fillRect(x + 3, y + 1, 12, 12);
+      ctx.fillRect(x + 1, y + 3, 16, 8);
+      ctx.fillRect(x + 5, y + 13, 8, 3);
+      ctx.fillRect(x + 8, y + 16, 2, 3);
+      // White pixel '!' / SOS beacon inside pin
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(x + 8, y + 3, 2, 6);
+      ctx.fillRect(x + 8, y + 11, 2, 2);
+    }
+
     // Explicit Destination Pins showing WHICH ambulance is going there!
     function drawDestinationPins(camObj, engine) {
       const tick = engine.state.tick;
       engine.state.ambulances.forEach(amb => {
-        if (!amb.destX || !amb.destY || amb.phase === "IDLE") return;
+        if (!amb.destX || !amb.destY || amb.phase === "IDLE" || amb.phase === "DROPOFF") return;
         const sp = camObj.worldToScreen(amb.destX, amb.destY);
         if (sp.x < 16 || sp.x > VIEW_W - 16 || sp.y < 36 || sp.y > VIEW_H - 20) return;
-        const isScene = amb.phase === "TO_SCENE";
-        const col = isScene ? "#FF9F1C" : "#00F5D4";
+        const isScene = amb.phase === "TO_SCENE" || amb.phase === "TRIAGE";
+        const col = isScene ? "#FF2A55" : "#00F5D4";
         const px = Math.round(sp.x), py = Math.round(sp.y);
-        const bob = Math.round(Math.sin(tick * 0.10 + amb.index) * 2);
+        const bob = Math.round(Math.sin(tick * 0.12 + amb.index) * 2.5);
 
         // Pulsing target ring on road/destination
-        const r = 7 + ((tick >> 2) % 8);
+        const r = 8 + ((tick >> 1) % 10);
         ctx.strokeStyle = col;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = isScene ? 1.8 : 1.4;
         ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
 
+        if (isScene) {
+          drawPixelSosPin(px, py, bob, tick);
+        }
+
         // Destination flag pill showing WHICH ambulance is coming here
-        const label = amb.id + " > " + (isScene ? "SCENE" : amb.targetHospitalId);
-        const pw = 82, ph = 16;
+        const label = isScene ? ("SOS! " + amb.id) : (amb.id + " > " + amb.targetHospitalId);
+        const pw = isScene ? 76 : 82, ph = 16;
         const bx = px - Math.floor(pw * 0.5);
         const by = py + 10 + bob;
 
