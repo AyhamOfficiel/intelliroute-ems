@@ -299,7 +299,7 @@
       });
     }
 
-    function rerouteAdaptiveAroundObstacles() {
+    function rerouteAdaptiveAroundObstacles(forceReeval) {
       const T = root.IntelliRoute.Theme.current;
       let reroutedAny = false;
       state.ambulances.forEach(amb => {
@@ -307,12 +307,22 @@
           assignMissionToSingleUnit(amb, false, amb.missionCounter);
           return;
         }
+        if (amb.phase !== "TO_SCENE" && amb.phase !== "TO_HOSPITAL") return;
         if (!amb.pathEdges || amb.pathIdx >= amb.pathEdges.length) return;
+
         let blockedIdx = -1;
+        let currentRemainingCost = 0;
         for (let k = amb.pathIdx; k < amb.pathEdges.length; k++) {
-          if (state.obstaclesByEdge[amb.pathEdges[k].edgeIndex]) { blockedIdx = k; break; }
+          const eIdx = amb.pathEdges[k].edgeIndex;
+          if (state.obstaclesByEdge[eIdx]) {
+            if (blockedIdx === -1) blockedIdx = k;
+            currentRemainingCost = Infinity;
+          } else if (Number.isFinite(currentRemainingCost)) {
+            const w = edgeWeight(eIdx, true);
+            currentRemainingCost += k === amb.pathIdx ? w * Math.max(0, 1 - amb.edgeProgress) : w;
+          }
         }
-        if (blockedIdx === -1) return;
+        if (blockedIdx === -1 && !forceReeval) return;
 
         const goalNode = amb.phase === "TO_SCENE"
           ? amb.incidentNode
@@ -321,12 +331,18 @@
         const curStep = amb.pathEdges[amb.pathIdx];
         const curEdge = map.edges[curStep.edgeIndex];
 
-        if (blockedIdx > amb.pathIdx) {
+        if (blockedIdx !== amb.pathIdx) {
           const nextNode = curStep.reverse ? curEdge.from : curEdge.to;
           const detour = computeAStar(nextNode, goalNode, true);
           if (detour) {
+            const curStepCost = edgeWeight(curStep.edgeIndex, true) * Math.max(0, 1 - amb.edgeProgress);
+            const newRemainingCost = curStepCost + detour.cost;
+            const sameEdgeSeq = detour.edges.length === (amb.pathEdges.length - amb.pathIdx - 1) &&
+              detour.edges.every((s, idx) => s.edgeIndex === amb.pathEdges[amb.pathIdx + 1 + idx].edgeIndex);
+            if (blockedIdx === -1 && (sameEdgeSeq || newRemainingCost + 1.5 >= currentRemainingCost)) return;
+
             const newEdges = [curStep].concat(detour.edges);
-            const newRemainingM = Math.round(curEdge.lengthM * (1 - amb.edgeProgress) + calcPathMeters(detour.edges));
+            const newRemainingM = Math.round(curEdge.lengthM * Math.max(0, 1 - amb.edgeProgress) + calcPathMeters(detour.edges));
             const newTotalM = Math.round(amb.traveledLegM + newRemainingM);
             amb.routeDeltaM = newTotalM - amb.baselineRouteM;
             amb.plannedRouteM = newTotalM;
@@ -334,11 +350,11 @@
             amb.pathIdx = 0;
             amb.reroutedCount++;
             const sign = amb.routeDeltaM >= 0 ? "+" : "";
-            amb.statusTag = "REROUTED (" + sign + amb.routeDeltaM + "m)";
+            amb.statusTag = blockedIdx === -1 ? "RE-OPTIMIZED (" + sign + amb.routeDeltaM + "m)" : "REROUTED (" + sign + amb.routeDeltaM + "m)";
             state.kpis.adaptiveReroutes++;
             reroutedAny = true;
-            pushAlert(amb.id + " REROUTED (" + sign + amb.routeDeltaM + "m)", T.neonAmber);
-          } else {
+            pushAlert(amb.id + (blockedIdx === -1 ? " FASTER ROUTE (" : " REROUTED (") + sign + amb.routeDeltaM + "m)", blockedIdx === -1 ? T.neonMint : T.neonAmber);
+          } else if (blockedIdx !== -1) {
             amb.phase = "BLOCKED";
           }
         } else {
@@ -377,7 +393,7 @@
         delete state.obstaclesByEdge[edgeIndex];
         if (root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playClear();
         pushAlert("CLEARED: " + edge.name.toUpperCase(), T.neonMint);
-        rerouteAdaptiveAroundObstacles();
+        rerouteAdaptiveAroundObstacles(true);
         return null;
       }
       const oType = forcedType || state.selectedObstacleType;
@@ -386,7 +402,7 @@
       state.obstaclesByEdge[edgeIndex] = obs;
       if (root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playObstacle(oType);
       pushAlert(oType.toUpperCase() + " @ " + edge.name.toUpperCase(), T.neonAmber);
-      rerouteAdaptiveAroundObstacles();
+      rerouteAdaptiveAroundObstacles(true);
       return obs;
     }
 
@@ -394,7 +410,7 @@
       const keys = Object.keys(state.obstaclesByEdge);
       keys.forEach(k => { delete state.obstaclesByEdge[k]; });
       if (keys.length > 0 && root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playClear();
-      rerouteAdaptiveAroundObstacles();
+      rerouteAdaptiveAroundObstacles(true);
       return keys.length;
     }
 
@@ -613,6 +629,7 @@
 
       state.ambulances.forEach(a => advanceUnit(a, false));
       state.ghostTwins.forEach(g => advanceUnit(g, true));
+      if (state.tick % 30 === 0) rerouteAdaptiveAroundObstacles(true);
       if (state.incidents.length > 16) state.incidents = state.incidents.filter(inc => inc.active);
     }
 
