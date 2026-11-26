@@ -91,6 +91,7 @@
         adaptiveReroutes: 0, naiveCollisions: 0
       },
       alerts: [],
+      dropoffPopups: [],
       nextIncidentId: 101
     };
 
@@ -462,6 +463,10 @@
         state.alerts[i].ttl--;
         if (state.alerts[i].ttl <= 0) state.alerts.splice(i, 1);
       }
+      for (let i = state.dropoffPopups.length - 1; i >= 0; i--) {
+        state.dropoffPopups[i].ttl--;
+        if (state.dropoffPopups[i].ttl <= 0) state.dropoffPopups.splice(i, 1);
+      }
 
       if (map.tramPoints && map.tramPoints.length >= 2) {
         state.tram.t += state.tram.speed * state.tram.dir * state.speedMult;
@@ -499,6 +504,15 @@
 
       function advanceUnit(unit, isGhost) {
         if (unit.phase === "BLOCKED") { unit.vx = 0; unit.vy = 0; return; }
+        if (unit.phase === "DROPOFF") {
+          unit.dropoffTimer -= scaledDt;
+          unit.vx = 0; unit.vy = 0;
+          if (unit.dropoffTimer <= 0) {
+            unit.missionCounter += 3;
+            assignMissionToSingleUnit(unit, false, unit.missionCounter);
+          }
+          return;
+        }
         if (unit.phase === "TRIAGE") {
           unit.triageTimer -= scaledDt;
           unit.vx = 0; unit.vy = 0;
@@ -548,8 +562,16 @@
               }
               state.kpis.adaptiveCompleted++;
               state.kpis.adaptiveTotalBedS += elapsedS;
-              unit.missionCounter += 3;
-              assignMissionToSingleUnit(unit, false, unit.missionCounter);
+              unit.phase = "DROPOFF";
+              unit.dropoffTimer = 1.6;
+              unit.statusTag = "OFFLOADED @ " + (hosp ? hosp.id : "ER");
+              if (hosp) {
+                state.dropoffPopups.push({
+                  x: hosp.x, y: hosp.y, hospId: hosp.id, ambId: unit.id,
+                  text: "+1 DELIVERED (" + unit.id + " > " + hosp.id + ")", ttl: 100
+                });
+                pushAlert(unit.id + " DELIVERED PATIENT @ " + hosp.id, root.IntelliRoute.Theme.current.neonMint);
+              }
             } else {
               let qPen = 0;
               if (hosp && load) {

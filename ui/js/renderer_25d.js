@@ -757,6 +757,37 @@
           ctx.fillText(naText, bx + 52, by + 24);
         }
       });
+
+      // Obvious Hospital Drop-off Halo & Floating "+1 DELIVERED" Pill
+      (engine.state.dropoffPopups || []).forEach(pop => {
+        const sp = camObj.worldToScreen(pop.x, pop.y);
+        if (sp.x < -80 || sp.x > VIEW_W + 80 || sp.y < 36 || sp.y > VIEW_H - 18) return;
+        const progress = 1 - pop.ttl / 100;
+        const alpha = Math.max(0, Math.min(1, pop.ttl / 25));
+        const px = Math.round(sp.x);
+        const py = Math.round(sp.y - 36 - progress * 22);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = "#38EF7D";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(Math.round(sp.x), Math.round(sp.y), 14 + progress * 22, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const pw = 148, ph = 18;
+        const bx = px - Math.floor(pw * 0.5);
+        ctx.fillStyle = "rgba(6, 20, 16, 0.95)";
+        ctx.fillRect(bx, py, pw, ph);
+        ctx.strokeStyle = "#38EF7D";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx + 0.5, py + 0.5, pw - 1, ph - 1);
+        ctx.font = "bold 9px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38EF7D";
+        ctx.fillText(pop.text, px, py + 12);
+        ctx.restore();
+      });
     }
 
     // Explicit Destination Pins showing WHICH ambulance is going there!
