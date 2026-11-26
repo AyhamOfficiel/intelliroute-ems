@@ -118,6 +118,7 @@
     const elRoute = document.getElementById("stat-route-val");
     const elDelta = document.getElementById("stat-delta-val");
     const elStatus = document.getElementById("stat-status");
+    const elKpiDelivered = document.getElementById("kpi-delivered-val");
     const elKpiOvr = document.getElementById("kpi-ovr-val");
     const elKpiReroute = document.getElementById("kpi-reroute-val");
     const elCamLabel = document.getElementById("cam-label");
@@ -126,16 +127,28 @@
     const elMuteBtn = document.getElementById("mute-pill");
     const elAmbBtns = document.querySelectorAll("[data-amb-id]");
 
+    function shortPhaseLabel(amb) {
+      if (amb.phase === "TO_SCENE") return "TO SOS";
+      if (amb.phase === "TRIAGE") return "PICKUP";
+      if (amb.phase === "TO_HOSPITAL") return ">" + (amb.targetHospitalId || "ER");
+      if (amb.phase === "DROPOFF") return "OFFLOAD";
+      if (amb.phase === "BLOCKED") return "BLOCKED";
+      return "READY";
+    }
+
     function syncHud() {
       const st = engine.state;
       const focusAmb = st.ambulances.find(a => a.id === camCtrl.cam.followedAmbId) || st.ambulances[0];
 
       if (elTime) elTime.textContent = formatTime(st.simSeconds);
       if (elUnit && focusAmb) {
-        const destStr = focusAmb.phase === "TO_SCENE" ? "SCENE" : (focusAmb.targetHospitalId || "H1");
-        elUnit.textContent = focusAmb.id + " > " + destStr;
+        const missionStr = focusAmb.phase === "TO_SCENE"
+          ? "HEADING TO SOS"
+          : (focusAmb.phase === "DROPOFF"
+            ? "DROPPING OFF @ " + (focusAmb.targetHospitalId || "ER")
+            : (focusAmb.phase === "TRIAGE" ? "LOADING PATIENT" : "TO " + (focusAmb.targetHospitalId || "ER")));
+        elUnit.textContent = focusAmb.id + ": " + missionStr;
       }
-      // STATIC total planned route length in meters (does NOT move/count down!) + exact live delta!
       if (elRoute && focusAmb) {
         elRoute.textContent = focusAmb.plannedRouteM + "m";
       }
@@ -156,7 +169,11 @@
         elStatus.textContent = focusAmb.statusTag;
         elStatus.className = "stat-tag" + (focusAmb.reroutedCount > 0 ? " rerouted" : "");
       }
-      if (elKpiOvr) elKpiOvr.textContent = st.kpis.adaptiveOverflows + " vs " + st.kpis.naiveOverflows;
+      if (elKpiDelivered) elKpiDelivered.textContent = String(st.kpis.adaptiveCompleted);
+      if (elKpiOvr) {
+        const saved = Math.max(0, st.kpis.naiveOverflows - st.kpis.adaptiveOverflows);
+        elKpiOvr.textContent = saved + " (" + st.kpis.adaptiveOverflows + " vs " + st.kpis.naiveOverflows + ")";
+      }
       if (elKpiReroute) elKpiReroute.textContent = String(st.kpis.adaptiveReroutes);
       if (elCamLabel) {
         elCamLabel.textContent = camCtrl.cam.mode === "OVERVIEW_2D"
@@ -179,6 +196,11 @@
         }
       }
       elAmbBtns.forEach(btn => {
+        const amb = st.ambulances.find(a => a.id === btn.dataset.ambId);
+        if (amb) {
+          const idxNum = amb.index + 1;
+          btn.textContent = "[" + idxNum + "] " + amb.id + " • " + shortPhaseLabel(amb);
+        }
         btn.classList.toggle("active", camCtrl.cam.mode === "FOLLOW_25D" && camCtrl.cam.followedAmbId === btn.dataset.ambId);
       });
     }

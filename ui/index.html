@@ -50,6 +50,7 @@
     flex-direction: column;
     gap: 5px;
     align-items: flex-start;
+    max-width: 56vw;
   }
   #hud-top-right {
     position: fixed;
@@ -60,7 +61,11 @@
     gap: 5px;
     flex-wrap: wrap;
     justify-content: flex-end;
-    max-width: 52vw;
+    max-width: 40vw;
+  }
+  @media (max-width: 900px) {
+    #hud-top-left { max-width: calc(100vw - 20px); }
+    #hud-top-right { top: auto; bottom: 44px; right: 10px; max-width: calc(100vw - 20px); }
   }
   .hud-btn {
     cursor: pointer;
@@ -153,29 +158,31 @@
 </div>
 
 <div id="hud-top-left">
-  <div class="hud-panel">
+  <div class="hud-panel" style="flex-wrap:wrap;">
     <span class="dot-pulse"></span>
-    <span>INTELLIROUTE EMS</span>
+    <span>INTELLIROUTE</span>
     <span class="stat-sep">|</span>
-    <span>T <span class="stat-val" id="stat-time-val">00:00</span></span>
+    <span>TIME <span class="stat-val" id="stat-time-val">00:00</span></span>
     <span class="stat-sep">|</span>
-    <span id="stat-unit-val" class="stat-amber">AMB-1→SCENE</span>
+    <span id="stat-unit-val" class="stat-amber">AMB-1: TO SOS</span>
     <span class="stat-sep">|</span>
-    <span>ROUTE <span class="stat-val" id="stat-route-val">0m</span></span>
+    <span>TRIP <span class="stat-val" id="stat-route-val">0m</span></span>
     <span class="stat-sep">|</span>
-    <span>DELTA <span id="stat-delta-val">0m</span></span>
+    <span>DETOUR <span id="stat-delta-val">0m</span></span>
     <span class="stat-sep">|</span>
-    <span id="stat-status" class="stat-tag">ADAPTIVE OR</span>
+    <span id="stat-status" class="stat-tag">OPTIMAL</span>
   </div>
-  <div id="amb-strip">
+  <div id="amb-strip" style="flex-wrap:wrap;">
     <button class="amb-chip" data-amb-id="AMB-1">[1] AMB-1</button>
     <button class="amb-chip" data-amb-id="AMB-2">[2] AMB-2</button>
     <button class="amb-chip" data-amb-id="AMB-3">[3] AMB-3</button>
     <button class="amb-chip" data-amb-id="AMB-4">[4] AMB-4</button>
     <span class="hud-panel" style="padding:2px 7px; font-size:10px;">
-      <span>OVR: <b class="stat-pink" id="kpi-ovr-val">0 vs 0</b></span>
+      <span>DELIVERED: <b class="stat-val" id="kpi-delivered-val">0</b></span>
       <span class="stat-sep">|</span>
-      <span>REROUTES: <b class="stat-val" id="kpi-reroute-val">0</b></span>
+      <span>ER WAITS AVOIDED: <b class="stat-amber" id="kpi-ovr-val">0</b></span>
+      <span class="stat-sep">|</span>
+      <span>HAZARDS DODGED: <b class="stat-val" id="kpi-reroute-val">0</b></span>
     </span>
   </div>
 </div>
