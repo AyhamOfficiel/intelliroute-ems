@@ -331,35 +331,13 @@
 
         const curStep = amb.pathEdges[amb.pathIdx];
         const curEdge = map.edges[curStep.edgeIndex];
+        const nextNode = curStep.reverse ? curEdge.from : curEdge.to;
+        const tailNode = curStep.reverse ? curEdge.to : curEdge.from;
+        const curStepW = edgeWeight(curStep.edgeIndex, true);
 
-        if (blockedIdx !== amb.pathIdx) {
-          const nextNode = curStep.reverse ? curEdge.from : curEdge.to;
-          const detour = computeAStar(nextNode, goalNode, true);
-          if (detour) {
-            const curStepCost = edgeWeight(curStep.edgeIndex, true) * Math.max(0, 1 - amb.edgeProgress);
-            const newRemainingCost = curStepCost + detour.cost;
-            const sameEdgeSeq = detour.edges.length === (amb.pathEdges.length - amb.pathIdx - 1) &&
-              detour.edges.every((s, idx) => s.edgeIndex === amb.pathEdges[amb.pathIdx + 1 + idx].edgeIndex);
-            if (blockedIdx === -1 && (sameEdgeSeq || newRemainingCost + 1.5 >= currentRemainingCost)) return;
-
-            const newEdges = [curStep].concat(detour.edges);
-            const newRemainingM = Math.round(curEdge.lengthM * Math.max(0, 1 - amb.edgeProgress) + calcPathMeters(detour.edges));
-            const newTotalM = Math.round(amb.traveledLegM + newRemainingM);
-            amb.routeDeltaM = newTotalM - amb.baselineRouteM;
-            amb.plannedRouteM = newTotalM;
-            amb.pathEdges = newEdges;
-            amb.pathIdx = 0;
-            amb.reroutedCount++;
-            const sign = amb.routeDeltaM >= 0 ? "+" : "";
-            amb.statusTag = blockedIdx === -1 ? "RE-OPTIMIZED (" + sign + amb.routeDeltaM + "m)" : "REROUTED (" + sign + amb.routeDeltaM + "m)";
-            state.kpis.adaptiveReroutes++;
-            reroutedAny = true;
-            pushAlert(amb.id + (blockedIdx === -1 ? " FASTER ROUTE (" : " REROUTED (") + sign + amb.routeDeltaM + "m)", blockedIdx === -1 ? T.neonMint : T.neonAmber);
-          } else if (blockedIdx !== -1) {
-            amb.phase = "BLOCKED";
-          }
-        } else {
-          const tailNode = curStep.reverse ? curEdge.to : curEdge.from;
+        if (blockedIdx === amb.pathIdx) {
+          // Already backing out of this broken edge — do NOT flip direction again!
+          if (amb.backingOutEdge === curStep.edgeIndex) return;
           const detour = computeAStar(tailNode, goalNode, true);
           if (detour) {
             const revStep = { edgeIndex: curStep.edgeIndex, reverse: !curStep.reverse };
@@ -371,15 +349,67 @@
             amb.pathEdges = [revStep].concat(detour.edges);
             amb.pathIdx = 0;
             amb.edgeProgress = newProgress;
+            amb.backingOutEdge = curStep.edgeIndex;
             amb.reroutedCount++;
             const sign = amb.routeDeltaM >= 0 ? "+" : "";
-            amb.statusTag = "REROUTED (" + sign + amb.routeDeltaM + "m)";
+            amb.statusTag = "U-TURN (" + sign + amb.routeDeltaM + "m)";
             state.kpis.adaptiveReroutes++;
             reroutedAny = true;
             pushAlert(amb.id + " U-TURN (" + sign + amb.routeDeltaM + "m)", T.neonAmber);
           } else {
             amb.phase = "BLOCKED";
           }
+          return;
+        }
+
+        const forwardDetour = computeAStar(nextNode, goalNode, true);
+        const backtrackDetour = computeAStar(tailNode, goalNode, true);
+        const forwardCost = forwardDetour
+          ? curStepW * Math.max(0, 1 - amb.edgeProgress) + forwardDetour.cost
+          : Infinity;
+        const backtrackCost = backtrackDetour
+          ? curStepW * Math.max(0, amb.edgeProgress) + backtrackDetour.cost + 1.5
+          : Infinity;
+
+        if (backtrackDetour && backtrackCost < forwardCost && (blockedIdx !== -1 || backtrackCost + 1.5 < currentRemainingCost)) {
+          if (amb.backingOutEdge === curStep.edgeIndex) return;
+          const revStep = { edgeIndex: curStep.edgeIndex, reverse: !curStep.reverse };
+          const newProgress = Math.max(0, Math.min(1, 1 - amb.edgeProgress));
+          const newRemainingM = Math.round(curEdge.lengthM * (1 - newProgress) + calcPathMeters(backtrackDetour.edges));
+          const newTotalM = Math.round(amb.traveledLegM + newRemainingM);
+          amb.routeDeltaM = newTotalM - amb.baselineRouteM;
+          amb.plannedRouteM = newTotalM;
+          amb.pathEdges = [revStep].concat(backtrackDetour.edges);
+          amb.pathIdx = 0;
+          amb.edgeProgress = newProgress;
+          amb.backingOutEdge = curStep.edgeIndex;
+          amb.reroutedCount++;
+          const sign = amb.routeDeltaM >= 0 ? "+" : "";
+          amb.statusTag = blockedIdx === -1 ? "FAST U-TURN (" + sign + amb.routeDeltaM + "m)" : "U-TURN (" + sign + amb.routeDeltaM + "m)";
+          state.kpis.adaptiveReroutes++;
+          reroutedAny = true;
+          pushAlert(amb.id + " U-TURN (" + sign + amb.routeDeltaM + "m)", blockedIdx === -1 ? T.neonMint : T.neonAmber);
+        } else if (forwardDetour) {
+          const sameEdgeSeq = forwardDetour.edges.length === (amb.pathEdges.length - amb.pathIdx - 1) &&
+            forwardDetour.edges.every((s, idx) => s.edgeIndex === amb.pathEdges[amb.pathIdx + 1 + idx].edgeIndex);
+          if (blockedIdx === -1 && (sameEdgeSeq || forwardCost + 1.5 >= currentRemainingCost)) return;
+
+          const newEdges = [curStep].concat(forwardDetour.edges);
+          const newRemainingM = Math.round(curEdge.lengthM * Math.max(0, 1 - amb.edgeProgress) + calcPathMeters(forwardDetour.edges));
+          const newTotalM = Math.round(amb.traveledLegM + newRemainingM);
+          amb.routeDeltaM = newTotalM - amb.baselineRouteM;
+          amb.plannedRouteM = newTotalM;
+          amb.pathEdges = newEdges;
+          amb.pathIdx = 0;
+          amb.backingOutEdge = null;
+          amb.reroutedCount++;
+          const sign = amb.routeDeltaM >= 0 ? "+" : "";
+          amb.statusTag = blockedIdx === -1 ? "RE-OPTIMIZED (" + sign + amb.routeDeltaM + "m)" : "REROUTED (" + sign + amb.routeDeltaM + "m)";
+          state.kpis.adaptiveReroutes++;
+          reroutedAny = true;
+          pushAlert(amb.id + (blockedIdx === -1 ? " FASTER ROUTE (" : " REROUTED (") + sign + amb.routeDeltaM + "m)", blockedIdx === -1 ? T.neonMint : T.neonAmber);
+        } else if (blockedIdx !== -1) {
+          amb.phase = "BLOCKED";
         }
       });
       if (reroutedAny && root.IntelliRoute.AudioSFX) root.IntelliRoute.AudioSFX.playReroute();
@@ -619,6 +649,7 @@
 
         if (unit.edgeProgress >= 1.0) {
           unit.currentNode = stepEdge.reverse ? edge.from : edge.to;
+          unit.backingOutEdge = null;
           unit.pathIdx++;
           if (unit.pathIdx >= unit.pathEdges.length) {
             // Reached destination node smoothly without jumping back to t=0
