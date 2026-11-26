@@ -262,6 +262,125 @@
       updateUnitDest(unit);
     }
 
+    function routeUnitToNodeNow(amb, goalNode) {
+      if (!amb.pathEdges || amb.pathIdx >= amb.pathEdges.length) {
+        const res = computeAStar(amb.currentNode, goalNode, true);
+        if (!res) return false;
+        amb.pathEdges = res.edges;
+        amb.pathIdx = 0;
+        amb.edgeProgress = 0;
+        amb.backingOutEdge = null;
+        const m = calcPathMeters(res.edges);
+        amb.baselineRouteM = m;
+        amb.plannedRouteM = m;
+        amb.routeDeltaM = 0;
+        amb.traveledLegM = 0;
+        return true;
+      }
+      const curStep = amb.pathEdges[amb.pathIdx];
+      const curEdge = map.edges[curStep.edgeIndex];
+      const nextNode = curStep.reverse ? curEdge.from : curEdge.to;
+      const tailNode = curStep.reverse ? curEdge.to : curEdge.from;
+      const curW = edgeWeight(curStep.edgeIndex, true);
+      const fwd = state.obstaclesByEdge[curStep.edgeIndex] ? null : computeAStar(nextNode, goalNode, true);
+      const rev = state.obstaclesByEdge[curStep.edgeIndex] ? null : computeAStar(tailNode, goalNode, true);
+      const fwdCost = fwd ? curW * (1 - amb.edgeProgress) + fwd.cost : Infinity;
+      const revCost = rev ? curW * amb.edgeProgress + rev.cost + 1.5 : Infinity;
+      if (rev && revCost < fwdCost) {
+        const revStep = { edgeIndex: curStep.edgeIndex, reverse: !curStep.reverse };
+        const newProg = Math.max(0, Math.min(1, 1 - amb.edgeProgress));
+        amb.pathEdges = [revStep].concat(rev.edges);
+        amb.pathIdx = 0;
+        amb.edgeProgress = newProg;
+        amb.backingOutEdge = curStep.edgeIndex;
+        const m = Math.round(curEdge.lengthM * (1 - newProg) + calcPathMeters(rev.edges));
+        amb.baselineRouteM = m;
+        amb.plannedRouteM = m;
+        amb.routeDeltaM = 0;
+        amb.traveledLegM = 0;
+        return true;
+      }
+      if (fwd) {
+        amb.pathEdges = [curStep].concat(fwd.edges);
+        amb.pathIdx = 0;
+        amb.backingOutEdge = null;
+        const m = Math.round(curEdge.lengthM * (1 - amb.edgeProgress) + calcPathMeters(fwd.edges));
+        amb.baselineRouteM = m;
+        amb.plannedRouteM = m;
+        amb.routeDeltaM = 0;
+        amb.traveledLegM = 0;
+        return true;
+      }
+      return false;
+    }
+
+    function optimizeClosestAmbulanceToSos() {
+      const units = state.ambulances.filter(a => a.phase === "TO_SCENE" && a.incidentNode);
+      const n = units.length;
+      if (n < 2) return;
+      const targets = units.map(u => ({
+        incidentId: u.incidentId,
+        incidentNode: u.incidentNode,
+        incidentLabel: u.incidentLabel,
+        severity: u.severity
+      }));
+      const cost = Array.from({ length: n }, () => new Array(n).fill(Infinity));
+      for (let i = 0; i < n; i++) {
+        const u = units[i];
+        const hasEdge = u.pathEdges && u.pathIdx < u.pathEdges.length;
+        const curStep = hasEdge ? u.pathEdges[u.pathIdx] : null;
+        const curEdge = curStep ? map.edges[curStep.edgeIndex] : null;
+        for (let j = 0; j < n; j++) {
+          const goal = targets[j].incidentNode;
+          if (!curEdge || state.obstaclesByEdge[curStep.edgeIndex]) {
+            const r = computeAStar(u.currentNode, goal, true);
+            cost[i][j] = r ? r.cost : Infinity;
+          } else {
+            const nextNode = curStep.reverse ? curEdge.from : curEdge.to;
+            const tailNode = curStep.reverse ? curEdge.to : curEdge.from;
+            const w = edgeWeight(curStep.edgeIndex, true);
+            const f = computeAStar(nextNode, goal, true);
+            const b = computeAStar(tailNode, goal, true);
+            const fc = f ? w * (1 - u.edgeProgress) + f.cost : Infinity;
+            const bc = b ? w * u.edgeProgress + b.cost + 1.5 : Infinity;
+            cost[i][j] = Math.min(fc, bc);
+          }
+        }
+      }
+      let curSum = 0;
+      for (let i = 0; i < n; i++) curSum += cost[i][i];
+      let bestSum = curSum;
+      let bestPerm = null;
+      const used = new Array(n).fill(false);
+      const perm = new Array(n);
+      function search(idx, acc) {
+        if (acc >= bestSum) return;
+        if (idx === n) { bestSum = acc; bestPerm = perm.slice(); return; }
+        for (let j = 0; j < n; j++) {
+          if (used[j] || !Number.isFinite(cost[idx][j])) continue;
+          used[j] = true; perm[idx] = j;
+          search(idx + 1, acc + cost[idx][j]);
+          used[j] = false;
+        }
+      }
+      search(0, 0);
+      if (!bestPerm || bestSum >= curSum - 2.0) return;
+
+      for (let i = 0; i < n; i++) {
+        if (bestPerm[i] === i) continue;
+        const u = units[i];
+        const t = targets[bestPerm[i]];
+        u.incidentId = t.incidentId;
+        u.incidentNode = t.incidentNode;
+        u.incidentLabel = t.incidentLabel;
+        u.severity = t.severity;
+        const inc = state.incidents.find(x => x.id === t.incidentId);
+        if (inc) inc.assignedAmbId = u.id;
+        routeUnitToNodeNow(u, t.incidentNode);
+        updateUnitDest(u);
+      }
+    }
+
     const unitCount = Math.min(4, Math.max(1, map.stations.length));
     for (let i = 0; i < unitCount; i++) {
       const st = map.stations[i % map.stations.length];
@@ -286,6 +405,7 @@
       assignMissionToSingleUnit(amb, false, amb.missionCounter);
       assignMissionToSingleUnit(ghost, true, ghost.missionCounter);
     }
+    optimizeClosestAmbulanceToSos();
 
     for (let c = 0; c < 34; c++) {
       const eIdx = Math.floor(hash2D(c, 501) * map.edges.length);
@@ -540,6 +660,7 @@
           if (unit.dropoffTimer <= 0) {
             unit.missionCounter += 3;
             assignMissionToSingleUnit(unit, false, unit.missionCounter);
+            optimizeClosestAmbulanceToSos();
           }
           return;
         }
@@ -682,7 +803,10 @@
 
       state.ambulances.forEach(a => advanceUnit(a, false));
       state.ghostTwins.forEach(g => advanceUnit(g, true));
-      if (state.tick % 30 === 0) rerouteAdaptiveAroundObstacles(true);
+      if (state.tick % 30 === 0) {
+        optimizeClosestAmbulanceToSos();
+        rerouteAdaptiveAroundObstacles(true);
+      }
       if (state.incidents.length > 16) state.incidents = state.incidents.filter(inc => inc.active);
     }
 
