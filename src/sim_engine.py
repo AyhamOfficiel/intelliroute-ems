@@ -134,6 +134,7 @@ def make_initial_snapshot(
             "physical_occupied": int(h_data.get("physical_occupied", 0)),
             "shadow_reserved": int(h_data.get("shadow_reserved", 0)),
             "remaining_treatment_seconds": [float(t) for t in h_data.get("remaining_treatment_seconds", [])],
+            "mean_treatment_s": float(h_data.get("mean_treatment_s", 1080.0)),
         }
 
     # Initial ambulances: placed at station nodes
@@ -412,7 +413,7 @@ def advance_world(
                             hosp["physical_occupied"] = phys_occ + 1
                             if "remaining_treatment_seconds" not in hosp:
                                 hosp["remaining_treatment_seconds"] = []
-                            hosp["remaining_treatment_seconds"].append(1080.0)
+                            hosp["remaining_treatment_seconds"].append(float(hosp.get("mean_treatment_s", 1080.0)))
                             amb["state"] = "HANDOVER_AT_ER"
                             amb["handover_remaining_ticks"] = 2
                             amb["queue_wait_remaining_s"] = 0.0
@@ -424,7 +425,7 @@ def advance_world(
                             hosp["physical_occupied"] = phys_occ + 1
                             if "remaining_treatment_seconds" not in hosp:
                                 hosp["remaining_treatment_seconds"] = []
-                            hosp["remaining_treatment_seconds"].append(1080.0)
+                            hosp["remaining_treatment_seconds"].append(float(hosp.get("mean_treatment_s", 1080.0)))
                             amb["caused_er_overflow"] = False
                             amb["er_queue_wait_s"] = 0.0
                             amb["queue_wait_remaining_s"] = 0.0
@@ -434,7 +435,20 @@ def advance_world(
                             # Hospital saturated: enter queue wait
                             amb["caused_er_overflow"] = True
                             treat_list = hosp.get("remaining_treatment_seconds", [])
-                            expected_wait = min(treat_list) if treat_list else 120.0
+                            queued = sum(
+                                1
+                                for o in ambulances
+                                if o is not amb
+                                and str(o.get("target_hospital_id", "")) == str(hosp.get("id"))
+                                and o.get("queue_wait_remaining_s", 0.0) > 0.0
+                            )
+                            safe_bays = max(1, c_h)
+                            idx = max(0, phys_occ + queued - safe_bays)
+                            r_sorted = sorted(treat_list)
+                            tau_h = float(hosp.get("mean_treatment_s", 1080.0))
+                            expected_wait = (
+                                r_sorted[min(idx, len(r_sorted) - 1)] if r_sorted else 120.0
+                            ) + (idx // safe_bays) * tau_h
                             amb["queue_wait_remaining_s"] = expected_wait
                             amb["er_queue_wait_s"] = dt_seconds
                             amb["queue_wait_remaining_s"] = max(0.0, amb["queue_wait_remaining_s"] - dt_seconds)
@@ -443,7 +457,7 @@ def advance_world(
                                 hosp["physical_occupied"] = phys_occ + 1
                                 if "remaining_treatment_seconds" not in hosp:
                                     hosp["remaining_treatment_seconds"] = []
-                                hosp["remaining_treatment_seconds"].append(1080.0)
+                                hosp["remaining_treatment_seconds"].append(float(hosp.get("mean_treatment_s", 1080.0)))
                                 amb["state"] = "HANDOVER_AT_ER"
                                 amb["handover_remaining_ticks"] = 2
                 else:
