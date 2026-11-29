@@ -100,7 +100,7 @@ def make_base_snapshot() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Invariant 1: Zero overflow when capacity exists (DECISIONS.md:65, D14.1)
 # ---------------------------------------------------------------------------
-@settings(max_examples=30, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=500, suppress_health_check=[HealthCheck.too_slow])
 @given(
     h1_bays=st.integers(min_value=2, max_value=8),
     h1_occ=st.integers(min_value=0, max_value=8),
