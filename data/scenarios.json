@@ -1,32 +1,38 @@
 {
-  "SCENARIO_1_NORMAL_BASELINE": {
+  "SCENARIO_1_UNCONGESTED_BASELINE": {
     "max_ticks": 200,
-    "traffic_ratio": 1.0,
+    "traffic_ratio": 0.40,
     "collapses": [],
     "incidents": [
-      { "id": "INC-101", "spawn_tick": 10, "node_id": "E03", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-102", "spawn_tick": 25, "node_id": "C04", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-103", "spawn_tick": 50, "node_id": "F06", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-104", "spawn_tick": 75, "node_id": "W05", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-105", "spawn_tick": 100, "node_id": "E01", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-106", "spawn_tick": 130, "node_id": "F08", "severity": 1, "stabilization_ticks": 2 }
+      { "id": "INC-101", "spawn_tick": 5, "node_id": "W02", "severity": 1, "stabilization_ticks": 2 },
+      { "id": "INC-102", "spawn_tick": 10, "node_id": "E03", "severity": 2, "stabilization_ticks": 3 },
+      { "id": "INC-103", "spawn_tick": 25, "node_id": "C04", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-104", "spawn_tick": 38, "node_id": "C06", "severity": 2, "stabilization_ticks": 3 },
+      { "id": "INC-105", "spawn_tick": 50, "node_id": "F06", "severity": 1, "stabilization_ticks": 2 },
+      { "id": "INC-106", "spawn_tick": 62, "node_id": "R4", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-107", "spawn_tick": 75, "node_id": "W05", "severity": 2, "stabilization_ticks": 3 },
+      { "id": "INC-108", "spawn_tick": 88, "node_id": "F10", "severity": 1, "stabilization_ticks": 2 },
+      { "id": "INC-109", "spawn_tick": 100, "node_id": "E01", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-110", "spawn_tick": 115, "node_id": "C02", "severity": 2, "stabilization_ticks": 3 },
+      { "id": "INC-111", "spawn_tick": 130, "node_id": "F08", "severity": 1, "stabilization_ticks": 2 },
+      { "id": "INC-112", "spawn_tick": 150, "node_id": "F09", "severity": 3, "stabilization_ticks": 4 }
     ]
   },
-  "SCENARIO_2_TACTICAL_BRIDGE_COLLAPSE": {
+  "SCENARIO_2_CHOKEPOINT_LINK_COLLAPSE": {
     "max_ticks": 200,
     "traffic_ratio": 1.2,
     "collapses": [
       {
         "edge_id": "R3->E05",
         "reverse": "E05->R3",
-        "start_tick": 45,
+        "start_tick": 30,
         "end_tick": 200,
         "label": "C1 - Central Rail Overpass"
       },
       {
         "edge_id": "R1->C02",
         "reverse": "C02->R1",
-        "start_tick": 45,
+        "start_tick": 55,
         "end_tick": 200,
         "label": "C2 - Central Canal Bridge"
       }
@@ -40,7 +46,7 @@
       { "id": "INC-206", "spawn_tick": 115, "node_id": "F07", "severity": 3, "stabilization_ticks": 4 }
     ]
   },
-  "SCENARIO_3_TECH_QUAD_SURGE_ER_SATURATION": {
+  "SCENARIO_3_LOCAL_ED_OVERCROWDING_SURGE": {
     "max_ticks": 200,
     "traffic_ratio": 1.5,
     "collapses": [],
@@ -49,13 +55,13 @@
       { "id": "INC-302", "spawn_tick": 25, "node_id": "E05", "severity": 2, "stabilization_ticks": 3 },
       { "id": "INC-303", "spawn_tick": 32, "node_id": "E06", "severity": 3, "stabilization_ticks": 4 },
       { "id": "INC-304", "spawn_tick": 38, "node_id": "E07", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-305", "spawn_tick": 45, "node_id": "R3", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-305", "spawn_tick": 45, "node_id": "C05", "severity": 3, "stabilization_ticks": 4 },
       { "id": "INC-306", "spawn_tick": 52, "node_id": "C06", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-307", "spawn_tick": 58, "node_id": "F08", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-307", "spawn_tick": 58, "node_id": "C07", "severity": 3, "stabilization_ticks": 4 },
       { "id": "INC-308", "spawn_tick": 65, "node_id": "C08", "severity": 2, "stabilization_ticks": 3 }
     ]
   },
-  "SCENARIO_4_COMPOUND_STRESS_ALL_ERS_FULL": {
+  "SCENARIO_4_COMPOUND_REGIONAL_SATURATION": {
     "max_ticks": 200,
     "traffic_ratio": 1.8,
     "collapses": [
@@ -65,6 +71,13 @@
         "start_tick": 40,
         "end_tick": 200,
         "label": "C1 - Central Rail Overpass"
+      },
+      {
+        "edge_id": "R1->C02",
+        "reverse": "C02->R1",
+        "start_tick": 40,
+        "end_tick": 200,
+        "label": "C2 - Central Canal Bridge"
       }
     ],
     "incidents": [
