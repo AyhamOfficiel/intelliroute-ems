@@ -2,27 +2,99 @@
   "SCENARIO_1_NORMAL_BASELINE": {
     "max_ticks": 200,
     "traffic_ratio": 1.0,
-    "background_v_over_c": 0.40,
+    "background_v_over_c": 0.4,
     "collapses": [],
     "incidents": [
-      { "id": "INC-101", "spawn_tick": 10, "node_id": "E03", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-102", "spawn_tick": 25, "node_id": "C04", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-103", "spawn_tick": 50, "node_id": "F06", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-104", "spawn_tick": 75, "node_id": "W05", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-105", "spawn_tick": 100, "node_id": "E01", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-106", "spawn_tick": 130, "node_id": "F08", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-107", "spawn_tick": 35, "node_id": "R2", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-108", "spawn_tick": 60, "node_id": "W02", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-109", "spawn_tick": 85, "node_id": "F10", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-110", "spawn_tick": 115, "node_id": "E07", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-111", "spawn_tick": 145, "node_id": "C06", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-112", "spawn_tick": 170, "node_id": "F03", "severity": 1, "stabilization_ticks": 2 }
+      {
+        "id": "INC-101",
+        "spawn_tick": 10,
+        "node_id": "E03",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-102",
+        "spawn_tick": 25,
+        "node_id": "C04",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-103",
+        "spawn_tick": 50,
+        "node_id": "F06",
+        "severity": 1,
+        "stabilization_ticks": 2
+      },
+      {
+        "id": "INC-104",
+        "spawn_tick": 75,
+        "node_id": "W05",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-105",
+        "spawn_tick": 100,
+        "node_id": "E01",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-106",
+        "spawn_tick": 130,
+        "node_id": "F08",
+        "severity": 1,
+        "stabilization_ticks": 2
+      },
+      {
+        "id": "INC-107",
+        "spawn_tick": 35,
+        "node_id": "R2",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-108",
+        "spawn_tick": 60,
+        "node_id": "W02",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-109",
+        "spawn_tick": 85,
+        "node_id": "F10",
+        "severity": 1,
+        "stabilization_ticks": 2
+      },
+      {
+        "id": "INC-110",
+        "spawn_tick": 115,
+        "node_id": "E07",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-111",
+        "spawn_tick": 145,
+        "node_id": "C06",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-112",
+        "spawn_tick": 170,
+        "node_id": "F03",
+        "severity": 1,
+        "stabilization_ticks": 2
+      }
     ]
   },
   "SCENARIO_2_TACTICAL_BRIDGE_COLLAPSE": {
     "max_ticks": 200,
     "traffic_ratio": 1.2,
-    "background_v_over_c": 0.80,
+    "background_v_over_c": 0.8,
     "collapses": [
       {
         "edge_id": "R3->E05",
@@ -40,34 +112,139 @@
       }
     ],
     "incidents": [
-      { "id": "INC-201", "spawn_tick": 35, "node_id": "E05", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-202", "spawn_tick": 40, "node_id": "C02", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-203", "spawn_tick": 55, "node_id": "E06", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-204", "spawn_tick": 70, "node_id": "W03", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-205", "spawn_tick": 90, "node_id": "C04", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-206", "spawn_tick": 115, "node_id": "F07", "severity": 3, "stabilization_ticks": 4 }
+      {
+        "id": "INC-201",
+        "spawn_tick": 35,
+        "node_id": "E05",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-202",
+        "spawn_tick": 40,
+        "node_id": "C02",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-203",
+        "spawn_tick": 55,
+        "node_id": "E06",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-204",
+        "spawn_tick": 70,
+        "node_id": "W03",
+        "severity": 1,
+        "stabilization_ticks": 2
+      },
+      {
+        "id": "INC-205",
+        "spawn_tick": 90,
+        "node_id": "C04",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-206",
+        "spawn_tick": 115,
+        "node_id": "F07",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-207",
+        "spawn_tick": 29,
+        "node_id": "C02",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-208",
+        "spawn_tick": 32,
+        "node_id": "R2",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-209",
+        "spawn_tick": 58,
+        "node_id": "C01",
+        "severity": 2,
+        "stabilization_ticks": 3
+      }
     ]
   },
   "SCENARIO_3_TECH_QUAD_SURGE_ER_SATURATION": {
     "max_ticks": 200,
     "traffic_ratio": 1.5,
-    "background_v_over_c": 0.60,
+    "background_v_over_c": 0.6,
     "collapses": [],
     "incidents": [
-      { "id": "INC-301", "spawn_tick": 20, "node_id": "R4", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-302", "spawn_tick": 25, "node_id": "E05", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-303", "spawn_tick": 32, "node_id": "E06", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-304", "spawn_tick": 38, "node_id": "E07", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-305", "spawn_tick": 45, "node_id": "R3", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-306", "spawn_tick": 52, "node_id": "C06", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-307", "spawn_tick": 58, "node_id": "F08", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-308", "spawn_tick": 65, "node_id": "C08", "severity": 2, "stabilization_ticks": 3 }
+      {
+        "id": "INC-301",
+        "spawn_tick": 20,
+        "node_id": "R4",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-302",
+        "spawn_tick": 25,
+        "node_id": "E05",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-303",
+        "spawn_tick": 32,
+        "node_id": "E06",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-304",
+        "spawn_tick": 38,
+        "node_id": "E07",
+        "severity": 1,
+        "stabilization_ticks": 2
+      },
+      {
+        "id": "INC-305",
+        "spawn_tick": 45,
+        "node_id": "R3",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-306",
+        "spawn_tick": 52,
+        "node_id": "C06",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-307",
+        "spawn_tick": 58,
+        "node_id": "F08",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-308",
+        "spawn_tick": 65,
+        "node_id": "C08",
+        "severity": 2,
+        "stabilization_ticks": 3
+      }
     ]
   },
   "SCENARIO_4_COMPOUND_STRESS_ALL_ERS_FULL": {
     "max_ticks": 200,
     "traffic_ratio": 1.8,
-    "background_v_over_c": 0.90,
+    "background_v_over_c": 0.9,
     "collapses": [
       {
         "edge_id": "R3->E05",
@@ -85,24 +262,132 @@
       }
     ],
     "incidents": [
-      { "id": "INC-401", "spawn_tick": 5, "node_id": "W01", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-402", "spawn_tick": 10, "node_id": "W03", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-403", "spawn_tick": 15, "node_id": "W06", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-404", "spawn_tick": 20, "node_id": "C01", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-405", "spawn_tick": 25, "node_id": "C03", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-406", "spawn_tick": 30, "node_id": "C05", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-407", "spawn_tick": 35, "node_id": "C07", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-408", "spawn_tick": 40, "node_id": "E02", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-409", "spawn_tick": 45, "node_id": "E04", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-410", "spawn_tick": 50, "node_id": "E06", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-411", "spawn_tick": 55, "node_id": "F01", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-412", "spawn_tick": 60, "node_id": "F03", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-413", "spawn_tick": 65, "node_id": "F05", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-414", "spawn_tick": 70, "node_id": "F07", "severity": 1, "stabilization_ticks": 2 },
-      { "id": "INC-415", "spawn_tick": 75, "node_id": "F09", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-416", "spawn_tick": 80, "node_id": "F11", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-417", "spawn_tick": 85, "node_id": "R2", "severity": 3, "stabilization_ticks": 4 },
-      { "id": "INC-418", "spawn_tick": 90, "node_id": "R5", "severity": 2, "stabilization_ticks": 3 }
+      {
+        "id": "INC-401",
+        "spawn_tick": 5,
+        "node_id": "W01",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-402",
+        "spawn_tick": 10,
+        "node_id": "W03",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-403",
+        "spawn_tick": 15,
+        "node_id": "W06",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-404",
+        "spawn_tick": 20,
+        "node_id": "C01",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-405",
+        "spawn_tick": 25,
+        "node_id": "C03",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-406",
+        "spawn_tick": 30,
+        "node_id": "C05",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-407",
+        "spawn_tick": 35,
+        "node_id": "C07",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-408",
+        "spawn_tick": 40,
+        "node_id": "E02",
+        "severity": 1,
+        "stabilization_ticks": 2
+      },
+      {
+        "id": "INC-409",
+        "spawn_tick": 45,
+        "node_id": "E04",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-410",
+        "spawn_tick": 50,
+        "node_id": "E06",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-411",
+        "spawn_tick": 55,
+        "node_id": "F01",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-412",
+        "spawn_tick": 60,
+        "node_id": "F03",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-413",
+        "spawn_tick": 65,
+        "node_id": "F05",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-414",
+        "spawn_tick": 70,
+        "node_id": "F07",
+        "severity": 1,
+        "stabilization_ticks": 2
+      },
+      {
+        "id": "INC-415",
+        "spawn_tick": 75,
+        "node_id": "F09",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-416",
+        "spawn_tick": 80,
+        "node_id": "F11",
+        "severity": 2,
+        "stabilization_ticks": 3
+      },
+      {
+        "id": "INC-417",
+        "spawn_tick": 85,
+        "node_id": "R2",
+        "severity": 3,
+        "stabilization_ticks": 4
+      },
+      {
+        "id": "INC-418",
+        "spawn_tick": 90,
+        "node_id": "R5",
+        "severity": 2,
+        "stabilization_ticks": 3
+      }
     ]
   }
 }
