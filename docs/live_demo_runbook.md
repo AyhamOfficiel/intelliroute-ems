@@ -1,4 +1,4 @@
-# Live Demo Runbook  (QG-3.5)
+# Live Demo Runbook (QG-3.5)
 
 Scorecard values come from running `src/sim_engine.py::run_engine` for each scenario in `data/scenarios.json` with `seed=42`, `dt=30 s`, 200 ticks. Each scenario was run twice and gave an identical trace SHA-256.
 
