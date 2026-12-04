@@ -535,3 +535,33 @@ def test_hospital_queue_wait_depth_aware():
     assert snap["ambulances"][2]["queue_wait_remaining_s"] == 1590.0
 
 
+
+
+def test_scenario_traffic_is_applied_to_graph_costs(tmp_path):
+    """Scenario v/c inputs must change road flow and BPR travel time."""
+    normal = run_engine(scenario_id="SCENARIO_1_NORMAL_BASELINE", max_ticks=1, output_path=str(tmp_path / "normal.json"))
+    stress = run_engine(scenario_id="SCENARIO_4_COMPOUND_STRESS_ALL_ERS_FULL", max_ticks=1, output_path=str(tmp_path / "stress.json"))
+    normal_edge = normal["graph"]["adjacency"]["W01"][0]
+    stress_edge = stress["graph"]["adjacency"]["W01"][0]
+    assert normal_edge["flow_vph"] > 0
+    assert stress_edge["flow_vph"] > normal_edge["flow_vph"]
+    assert stress_edge["dynamic_weight_s"] > normal_edge["dynamic_weight_s"]
+
+
+def test_unknown_scenario_id_fails_loudly(tmp_path):
+    """A typo must never silently execute the first scenario."""
+    import pytest
+
+    with pytest.raises(ValueError, match="Unknown scenario_id"):
+        run_engine(scenario_id="SCENARIO_DOES_NOT_EXIST", max_ticks=1, output_path=str(tmp_path / "invalid.json"))
+
+
+def test_engine_payload_contains_replayable_tick_frames(tmp_path):
+    """The exported simulation payload must contain the UI replay frame contract."""
+    payload = run_engine(max_ticks=3, output_path=str(tmp_path / "replay.json"))
+    assert len(payload["ticks"]) == 3
+    frame = payload["ticks"][0]
+    assert frame["tick"] == 1
+    assert frame["ambulances"]
+    assert "current_node" in frame["ambulances"][0]
+    assert "hospitals" in frame
