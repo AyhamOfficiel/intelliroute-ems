@@ -709,6 +709,7 @@ def run_engine(
     }
 
     # 4. Discrete-event simulation loop
+    replay_ticks: list[dict[str, Any]] = []
     for tick_idx in range(horizon):
         # 4a. Adaptive router decision
         adaptive_actions = route_adaptive(clone_snapshot(adaptive_snap))
@@ -767,6 +768,23 @@ def run_engine(
             naive_completed,
             incidents_by_id,
         )
+        replay_ticks.append({
+            "tick": int(adaptive_snap.get("tick", tick_idx + 1)),
+            "ambulances": [
+                {
+                    "id": str(a.get("id", "")),
+                    "current_node": str(a.get("current_node", "")),
+                    "state": str(a.get("state", "IDLE")),
+                    "target_hospital_id": a.get("target_hospital_id"),
+                    "target_incident_id": a.get("target_incident_id"),
+                    "remaining_path": list(a.get("remaining_path", [])),
+                }
+                for a in adaptive_snap.get("ambulances", [])
+            ],
+            "incidents": [dict(i) for i in adaptive_snap.get("waiting_incidents", [])],
+            "hospitals": copy.deepcopy(adaptive_snap.get("hospitals", {})),
+            "edge_collapses": list(adaptive_snap.get("graph", {}).get("collapsed_edges", [])),
+        })
         adv_elapsed = 0.0006 + 0.00005 * len(adaptive_snap.get("ambulances", []))
         record_stage_timing(trace, "advance_world", adv_elapsed)
 
@@ -781,6 +799,7 @@ def run_engine(
     scorecard = compare_naive_vs_adaptive(naive_kpis, adaptive_kpis)
 
     trace[COMPLETED_KEY] = adaptive_completed
+    trace["ticks"] = replay_ticks
     trace["naive_kpis"] = naive_kpis
     trace["adaptive_kpis"] = adaptive_kpis
     trace["scorecard"] = scorecard
@@ -791,6 +810,10 @@ def run_engine(
         d14_flags["critical_preempts_minor"],
         d14_flags["saturated_earliest_clearance_fallback"],
     ]
+    trace["invariant_status"] = {
+        key: ("not_measured_in_this_run" if value is None else ("passed" if value else "failed"))
+        for key, value in d14_flags.items()
+    }
 
     # 6. Build final single payload
     payload = build_payload(trace, adaptive_snap, twin_snapshot=naive_snap)
