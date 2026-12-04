@@ -411,7 +411,7 @@
     const WIDTH_BY_CLASS = { motorway: 20, primary: 14, secondary: 10, tertiary: 7 };
     const SPEED_BY_CLASS = { motorway: 85, primary: 58, secondary: 42, tertiary: 28 };
     const edges = [];
-    json.edges.forEach((e, idx) => {
+    rawEdges.forEach((e, idx) => {
       const a = nodeById[String(e.from || e.u)], b = nodeById[String(e.to || e.v)];
       if (!a || !b) return;
       const pts = sampleQuadBezier(a, { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 }, b, 10);
@@ -420,8 +420,8 @@
       const w = WIDTH_BY_CLASS[hw] || 10;
       const lengthM = e.length_m || Math.max(40, lenPx * 5.6);
       edges.push({
-        id: e.id || ("E" + idx), from: a.id, to: b.id, name: e.name || (a.id + "→" + b.id),
-        highway: hw, width: w, isBridge: !!e.isBridge, isOverpass: !!e.isOverpass,
+        id: e.edge_id || e.id || ("E" + idx), from: a.id, to: b.id, name: e.name || (a.id + "→" + b.id),
+        highway: hw, width: w, isBridge: !!(e.is_bridge ?? e.isBridge), isOverpass: !!(e.is_overpass ?? e.isOverpass),
         points: pts, aabb: computeEdgeAABB(pts, w + 12), lengthPx: lenPx, lengthM,
         freeFlowTimeS: e.free_flow_time_s || (3.6 * lengthM) / (SPEED_BY_CLASS[hw] || 42), bprRatio: 0.4
       });
@@ -429,20 +429,22 @@
       adjacency[b.id].push({ to: a.id, edgeIndex: edges.length - 1, reverse: true });
     });
 
-    const hospitals = (Array.isArray(json.hospitals) && json.hospitals.length > 0 ? json.hospitals : [
+    const rawHospitals = Array.isArray(json.hospitals) ? json.hospitals : Object.values(json.hospitals || {});
+    const hospitals = (rawHospitals.length > 0 ? rawHospitals : [
       { id: "H1", shortName: "HOSP-1", name: "Primary Hospital", nodeId: nodes[0].id, totalBays: 6 }
     ]).map((h, i) => {
       const anchor = nodeById[String(h.node_id || h.nodeId)] || nodes[i % nodes.length];
       const spot = findSafeOffRoadSpot(anchor, 36, 22, edges, nodes, [], null);
       return {
-        id: h.id || ("H" + (i + 1)), shortName: h.shortName || (h.id || ("H" + (i + 1))),
+        id: h.id || ("H" + (i + 1)), shortName: h.short_name || h.shortName || (h.id || ("H" + (i + 1))),
         name: h.name || ("Hospital " + (i + 1)), nodeId: anchor.id, x: spot.x, y: spot.y,
-        w: 36, d: 22, h: 18, totalBays: h.total_bays || h.totalBays || 4,
-        initOccupied: h.physical_occupied || 1, meanTreatS: h.mean_treatment_s || 1200
+        w: 36, d: 22, h: 18, totalBays: h.total_bays ?? h.totalBays ?? 4,
+        initOccupied: h.physical_occupied ?? h.initOccupied ?? 0, meanTreatS: h.mean_treatment_s ?? h.meanTreatS ?? 1200
       };
     });
 
-    const stations = (Array.isArray(json.stations) && json.stations.length > 0 ? json.stations : nodes.slice(0, 4).map((n, i) => ({
+    const rawStations = Array.isArray(json.stations) ? json.stations : Object.values(json.stations || {});
+    const stations = (rawStations.length > 0 ? rawStations : nodes.slice(0, 4).map((n, i) => ({
       id: "S" + (i + 1), name: "Station " + (i + 1), nodeId: n.id
     }))).map((s, i) => {
       const anchor = nodeById[String(s.node_id || s.nodeId)] || nodes[i % nodes.length];
@@ -451,7 +453,7 @@
     });
 
     return {
-      meta: { corridor: (json.meta && json.meta.corridor) || "Custom Imported Sector", metersPerPx: (json.meta && json.meta.metersPerPx) || 5.6, maxSpeedKph: 85 },
+      meta: { corridor: (json.meta && json.meta.corridor) || "Custom Imported Sector", metersPerPx: (json.meta && (json.meta.metersPerPx ?? json.meta.meters_per_px)) ?? 5.6, maxSpeedKph: 85 },
       worldW: WORLD_W, worldH: WORLD_H, nodes, nodeById, edges, adjacency,
       hospitals, stations, landmarks: json.landmarks || [],
       riverPoints: json.riverPoints || [], railPoints: json.railPoints || [], tramPoints: json.tramPoints || [],
