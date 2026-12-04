@@ -61,9 +61,9 @@
     map.hospitals.forEach(h => {
       hospitalById[h.id] = h;
       hospitalLoads[h.id] = {
-        physicalOccupied: h.initOccupied || 1,
+        physicalOccupied: h.initOccupied ?? 0,
         shadowReserved: 0,
-        naiveOccupied: h.initOccupied || 1
+        naiveOccupied: h.initOccupied ?? 0
       };
     });
 
