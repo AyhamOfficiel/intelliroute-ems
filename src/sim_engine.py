@@ -122,6 +122,7 @@ def apply_scenario_traffic(snapshot: SeamSnapshot, scenario: dict[str, Any]) -> 
             edge["flow_vph"] = flow_vph
             edge["dynamic_weight_s"] = bpr_edge_time(edge, flow_vph)
 
+
 def make_initial_snapshot(
     map_data: dict[str, Any],
     schedule: tuple[tuple[dict[str, Any], ...], tuple[dict[str, Any], ...]],
@@ -352,8 +353,8 @@ def advance_world(
                 edges = adjacency.get(u, [])
                 edge = next((e for e in edges if str(e.get("to")) == v), None)
                 if amb.get("edge_traversal_remaining_s", 0.0) <= 0.0:
-                    free_flow = float(edge.get("free_flow_time_s", 15.0)) if edge else 15.0
-                    amb["edge_traversal_remaining_s"] = free_flow / 1.35
+                    siren_time = float(edge.get("dynamic_weight_s", float(edge.get("free_flow_time_s", 15.0)) / 1.35)) if edge else 15.0
+                    amb["edge_traversal_remaining_s"] = siren_time
 
                 rem_s = amb["edge_traversal_remaining_s"]
                 if budget_s >= rem_s:
@@ -391,8 +392,8 @@ def advance_world(
                     edges = adjacency.get(u, [])
                     edge = next((e for e in edges if str(e.get("to")) == v), None)
                     if amb.get("edge_traversal_remaining_s", 0.0) <= 0.0:
-                        free_flow = float(edge.get("free_flow_time_s", 15.0)) if edge else 15.0
-                        amb["edge_traversal_remaining_s"] = free_flow / 1.35
+                        siren_time = float(edge.get("dynamic_weight_s", float(edge.get("free_flow_time_s", 15.0)) / 1.35)) if edge else 15.0
+                        amb["edge_traversal_remaining_s"] = siren_time
 
                     rem_s = amb["edge_traversal_remaining_s"]
                     if budget_s >= rem_s:
