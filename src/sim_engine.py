@@ -20,7 +20,7 @@ import random
 from typing import Any
 
 from contracts.schema import DispatchAction, SeamSnapshot, validate_dispatch_actions
-from src.routers.adaptive_router import effective_occupancy, route_adaptive
+from src.routers.adaptive_router import bpr_edge_time, effective_occupancy, route_adaptive
 from src.routers.naive_router import select_naive_dispatches
 from src.telemetry.kpi_aggregator import compare_naive_vs_adaptive, compute_run_kpis
 
@@ -108,6 +108,19 @@ def build_immutable_schedule(scenario: dict[str, Any], rng: random.Random) -> tu
 
     return frozen_incidents, frozen_collapses
 
+
+def apply_scenario_traffic(snapshot: SeamSnapshot, scenario: dict[str, Any]) -> None:
+    """Apply scenario-wide background demand to every directed road edge."""
+    base_v_over_c = float(scenario.get("background_v_over_c", 0.0))
+    traffic_ratio = float(scenario.get("traffic_ratio", 1.0))
+    if base_v_over_c < 0 or traffic_ratio < 0:
+        raise ValueError("Scenario traffic inputs must be non-negative.")
+    for edges in snapshot.get("graph", {}).get("adjacency", {}).values():
+        for edge in edges:
+            capacity = float(edge.get("capacity_vph", 1800.0))
+            flow_vph = base_v_over_c * traffic_ratio * capacity
+            edge["flow_vph"] = flow_vph
+            edge["dynamic_weight_s"] = bpr_edge_time(edge, flow_vph)
 
 def make_initial_snapshot(
     map_data: dict[str, Any],
@@ -610,6 +623,7 @@ def build_payload(trace: dict[str, Any], final_snapshot: SeamSnapshot, twin_snap
         "hospitals": final_snapshot.get("hospitals", {}),
         "edge_collapses": list(final_snapshot.get("graph", {}).get("collapsed_edges", [])),
         "graph": final_snapshot.get("graph", {}),
+        "ticks": list(trace.get("ticks", [])),
         "scenario_id": trace.get("scenario_id", "SCENARIO_1_NORMAL_BASELINE"),
         "seed": trace.get("seed", DEFAULT_SEED),
         TRACE_KEY: trace,
@@ -652,7 +666,10 @@ def run_engine(
     with open(scenario_path, "r", encoding="utf-8") as f:
         all_scenarios = json.load(f)
 
-    scenario = all_scenarios.get(scenario_id, next(iter(all_scenarios.values())))
+    if scenario_id not in all_scenarios:
+        available = ", ".join(sorted(all_scenarios))
+        raise ValueError(f"Unknown scenario_id {scenario_id!r}. Available scenarios: {available}")
+    scenario = all_scenarios[scenario_id]
     horizon = min(max_ticks, int(scenario.get("max_ticks", max_ticks)))
 
     # 2. Build immutable frozen schedule
@@ -664,6 +681,8 @@ def run_engine(
     base_snapshot = make_initial_snapshot(map_data, schedule, tick=0, dt_seconds=dt_seconds)
     adaptive_snap = clone_snapshot(base_snapshot)
     naive_snap = clone_snapshot(base_snapshot)
+    apply_scenario_traffic(adaptive_snap, scenario)
+    apply_scenario_traffic(naive_snap, scenario)
 
     adaptive_completed: list[dict[str, Any]] = []
     naive_completed: list[dict[str, Any]] = []
@@ -671,6 +690,8 @@ def run_engine(
     trace: dict[str, Any] = {
         "scenario_id": scenario_id,
         "seed": seed,
+        "traffic_ratio": float(scenario.get("traffic_ratio", 1.0)),
+        "background_v_over_c": float(scenario.get("background_v_over_c", 0.0)),
         "engine_payload_applied": True,
         "tick": horizon,
         "stage_timings": {"samples": {}},
@@ -682,9 +703,9 @@ def run_engine(
     d14_flags = {
         "zero_overflow_when_capacity_exists": True,
         "no_collapsed_edge_traversal_after_reroute": True,
-        "seed42_determinism": True,
-        "critical_preempts_minor": True,
-        "saturated_earliest_clearance_fallback": True,
+        "seed42_determinism": None,
+        "critical_preempts_minor": None,
+        "saturated_earliest_clearance_fallback": None,
     }
 
     # 4. Discrete-event simulation loop
