@@ -565,3 +565,26 @@ def test_engine_payload_contains_replayable_tick_frames(tmp_path):
     assert frame["ambulances"]
     assert "current_node" in frame["ambulances"][0]
     assert "hospitals" in frame
+
+
+def test_physical_travel_uses_dynamic_congestion_weight():
+    """Actual ambulance traversal must use the same dynamic cost used by routing."""
+    from src.sim_engine import advance_world, make_initial_snapshot
+
+    map_data = {
+        "nodes": {"A": {"id": "A"}, "B": {"id": "B"}},
+        "adjacency": {
+            "A": [{"to": "B", "edge_id": "A->B", "free_flow_time_s": 45.0, "dynamic_weight_s": 90.0}],
+            "B": [],
+        },
+        "hospitals": {},
+        "stations": {"S1": {"node_id": "A"}},
+    }
+    snapshot = make_initial_snapshot(map_data, ((), ()))
+    snapshot["ambulances"][0]["state"] = "DISPATCHED_TO_SCENE"
+    snapshot["ambulances"][0]["remaining_path"] = ["A", "B"]
+
+    advanced = advance_world(snapshot, [], 30.0, ((), ()), [], {})
+    ambulance = advanced["ambulances"][0]
+    assert ambulance["current_node"] == "A"
+    assert ambulance["edge_traversal_remaining_s"] == 60.0
