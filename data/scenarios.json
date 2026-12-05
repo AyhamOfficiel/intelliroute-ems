@@ -45,7 +45,10 @@
       { "id": "INC-203", "spawn_tick": 55, "node_id": "E06", "severity": 3, "stabilization_ticks": 4 },
       { "id": "INC-204", "spawn_tick": 70, "node_id": "W03", "severity": 1, "stabilization_ticks": 2 },
       { "id": "INC-205", "spawn_tick": 90, "node_id": "C04", "severity": 2, "stabilization_ticks": 3 },
-      { "id": "INC-206", "spawn_tick": 115, "node_id": "F07", "severity": 3, "stabilization_ticks": 4 }
+      { "id": "INC-206", "spawn_tick": 115, "node_id": "F07", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-207", "spawn_tick": 29, "node_id": "C02", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-208", "spawn_tick": 32, "node_id": "R2", "severity": 3, "stabilization_ticks": 4 },
+      { "id": "INC-209", "spawn_tick": 58, "node_id": "C01", "severity": 2, "stabilization_ticks": 3 }
     ]
   },
   "SCENARIO_3_LOCAL_ED_OVERCROWDING_SURGE": {
