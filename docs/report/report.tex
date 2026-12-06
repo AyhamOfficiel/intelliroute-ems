@@ -1,0 +1,439 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.4cm,top=2.6cm,bottom=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,array,longtable,multirow,tabularx}
+\usepackage{graphicx,float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec,fancyhdr,enumitem,fancyvrb}
+\usepackage[font=small,labelfont={bf,color=IRteal},labelsep=period]{caption}
+\usepackage{subcaption}
+\usepackage[colorlinks=true,linkcolor=IRteal,urlcolor=IRteal,citecolor=IRteal]{hyperref}
+
+% ---------- palette (same family as data/theme_palette.json) ----------
+\definecolor{IRteal}{HTML}{0E7490}
+\definecolor{IRnavy}{HTML}{0F172A}
+\definecolor{IRred}{HTML}{DC2626}
+\definecolor{IRorange}{HTML}{FF7A1A}
+\definecolor{IRcyan}{HTML}{22D3EE}
+\definecolor{IRgrey}{HTML}{64748B}
+
+\emergencystretch=2em\setlength{\parindent}{0pt}\setlength{\parskip}{0.55em}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\RTA}{\mathrm{RTA}}\newcommand{\RTP}{\mathrm{RTP}}
+\newcommand{\hc}[1]{\textcolor{white}{\bfseries #1}}
+
+% ---------- headings: "1 | Title" ----------
+\titleformat{\section}{\color{IRteal}\sffamily\bfseries\LARGE}{\thesection\ \textcolor{IRgrey!60}{\textbar}\ }{0pt}{}[\vspace{-0.4em}\textcolor{IRteal!40}{\titlerule[0.6pt]}]
+\titleformat{\subsection}{\color{IRteal}\sffamily\bfseries\Large}{\thesubsection\ \textcolor{IRgrey!60}{\textbar}\ }{0pt}{}
+\titleformat{\subsubsection}{\color{IRteal}\sffamily\bfseries\large}{\thesubsubsection\ \textcolor{IRgrey!60}{\textbar}\ }{0pt}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.9em}
+\titlespacing*{\subsection}{0pt}{1.2em}{0.5em}
+
+% ---------- header / footer ----------
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\color{IRteal}\sffamily\bfseries IntelliRoute EMS}
+\fancyhead[R]{\small\itshape Ambulance dispatch under ED crowding and link disruptions}
+\fancyfoot[C]{\small Page \thepage}
+\renewcommand{\headrulewidth}{0.5pt}\renewcommand{\footrulewidth}{0.5pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{IRteal}\leaders\hrule height \headrulewidth\hfill}}
+
+% ---------- lists ----------
+\setlist[itemize,1]{label=\textcolor{IRteal}{$\blacksquare$},leftmargin=1.4em,itemsep=2pt}
+\setlist[itemize,2]{label=\textcolor{IRteal}{$\square$},leftmargin=1.4em}
+\setlist[enumerate,1]{label=\textcolor{IRteal}{\bfseries\arabic*.},leftmargin=1.6em,itemsep=2pt}
+
+% ---------- boxes ----------
+\newtcolorbox{keybox}[1][]{enhanced,colback=IRteal!6,colframe=IRteal,boxrule=0.5pt,arc=2pt,
+  left=7pt,right=7pt,top=5pt,bottom=5pt,fonttitle=\sffamily\bfseries,coltitle=white,colbacktitle=IRteal,title={#1}}
+\newtcolorbox{warnbox}[1][]{enhanced,colback=IRorange!8,colframe=IRorange,boxrule=0.5pt,arc=2pt,
+  left=7pt,right=7pt,top=5pt,bottom=5pt,fonttitle=\sffamily\bfseries,coltitle=white,colbacktitle=IRorange,title={#1}}
+
+% ---------- tables ----------
+\rowcolors{2}{IRteal!7}{white}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\begin{document}
+%============================== COVER ==============================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0] at ([xshift=2.3cm,yshift=-2.6cm]current page.north west)
+    {\sffamily\bfseries\fontsize{30}{32}\selectfont\textcolor{IRteal}{IR}\textcolor{IRred}{/}\textcolor{IRnavy}{EMS}};
+  \draw[IRred,line width=2.2pt] ([xshift=6.9cm,yshift=-2.5cm]current page.north west) -- ([xshift=6.9cm,yshift=-4.9cm]current page.north west);
+  \node[anchor=north west,inner sep=0,text width=9.6cm] at ([xshift=7.3cm,yshift=-2.45cm]current page.north west)
+    {\sffamily\fontsize{20}{23}\selectfont\color{IRnavy} Ambulance dispatch under ED crowding and link disruptions\\[0.5em]
+     \fontsize{11}{14}\selectfont\color{IRgrey} Network and Routing Problems --- Coding Track\\ ORSC, USTHB};
+  \node[anchor=north,inner sep=0] at ([yshift=-8.4cm]current page.north) {%
+    \sffamily\rowcolors{1}{white}{white}\begin{tabular}{@{}lp{9.0cm}@{}}
+      \multicolumn{2}{c}{\textbf{IntelliRoute EMS team}}\\[0.4em]
+      \textcolor{IRteal}{\bfseries Sabri} & Adaptive engine, simulator, 2.5D UI\\
+      \textcolor{IRteal}{\bfseries Ayham} & Baseline router, KPIs, invariant tests\\
+      \textcolor{IRteal}{\bfseries Meriem} & Scenarios, empirical parameters, QA, documentation
+    \end{tabular}};
+  \begin{scope}
+    \clip (current page.south west) -- (current page.south east) -- ([yshift=9.0cm]current page.south east) -- ([yshift=12.0cm]current page.south west) -- cycle;
+    \node[anchor=south,inner sep=0] at (current page.south) {\includegraphics[width=\paperwidth]{figs/cover_map.png}};
+  \end{scope}
+  \draw[IRred,line width=2.5pt] ([yshift=12.0cm]current page.south west) -- ([yshift=9.0cm]current page.south east);
+  \node[anchor=south,text=white,fill=IRnavy,fill opacity=0.8,text opacity=1,inner sep=5pt,rounded corners=2pt] at ([yshift=1.1cm]current page.south)
+    {\sffamily\large USTHB, Algiers --- December 2026};
+\end{tikzpicture}
+\end{titlepage}
+
+%============================== FRONT MATTER ==============================
+\pagenumbering{roman}\setcounter{page}{1}
+\section*{\color{IRteal}Abstract}
+\addcontentsline{toc}{section}{Abstract}
+Emergency dispatchers usually minimise the time to reach the scene ($\RTA$) and take patients to the nearest emergency department (ED). This ignores two failure modes: offload queues at small clinics (``ambulance ramping'') and roads that collapse during a trip. IntelliRoute EMS compares this \emph{baseline} policy with an \emph{adaptive} operations-research policy that minimises the time to a treatment bed ($\RTP$) through shadow-bed reservations, a triage-weighted ambulance--incident assignment (the best hospital is chosen for each pair) and online rerouting. Both policies run in a deterministic twin-world simulator on a 40-node directed road graph of the El Harrach--Bab Ezzouar--USTHB corridor. On four benchmark scenarios the adaptive policy shortens critical $\RTP$ in every scenario, removes every blocked-link hit, and gives its largest gain in the ED-overcrowding surge (critical $\RTP$ $-69.5\,\%$, model-estimated survival $+23.8\,\%$ in relative terms). All survival figures are model estimates, not clinical outcomes.
+
+\textbf{\textcolor{IRteal}{Keywords:}} emergency medical services, ambulance dispatch, ED crowding, dynamic routing, BPR travel time, linear assignment, discrete-event simulation.
+
+\vspace{1em}
+\begin{keybox}[Result at a glance]
+\begin{itemize}
+  \item Critical $\RTP$ falls in all 4 scenarios (from $-1.7\,\%$ to $-69.5\,\%$).
+  \item Blocked-link hits: $2\to0$ in S2 and $4\to0$ in S4.
+  \item Largest gain in S3 (ED surge): model-estimated survival $+23.8\,\%$ (relative).
+\end{itemize}
+\end{keybox}
+\newpage
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+\pagenumbering{arabic}\setcounter{page}{1}
+
+%============================== 1 INTRODUCTION ==============================
+\section{Introduction}
+\subsection{Why the nearest hospital can be the wrong one}
+A standard dispatcher minimises the response time to arrival at the scene and sends the patient to the closest ED over a static free-flow path. Clinical outcome, however, depends on how long it takes until the patient is in an ED \emph{bed}. In our corridor the closest clinics have only two or three acute bays, so sending every patient there creates long offload queues. Driving a few minutes further to a hospital with free bays can lower the time to treatment considerably.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figs/fig_rtp.pdf}
+\caption{Worked example at $t=0$ for one critical patient at USTHB. The baseline drives 2.5 min to the full nearest ED (H4) and waits 25 min; the adaptive policy drives 7.5 min to H1 and waits 0 min.}\label{fig:rtp}
+\end{figure}
+
+\subsection{Contributions}
+\begin{enumerate}
+  \item A twin-world simulator that runs a baseline and an adaptive policy on one frozen schedule of incidents and link collapses.
+  \item An adaptive policy that combines dynamic BPR travel times, shadow-bed reservations, a triage-weighted optimal assignment and online mid-trip rerouting.
+  \item Four benchmark scenarios, a verification suite and a reproducible scorecard (fixed random seed).
+\end{enumerate}
+
+\subsection{Related work}
+Ambulance location and relocation models are surveyed in~\cite{brotcorne}, and dynamic vehicle routing, where requests and travel times change while vehicles are already moving, in~\cite{psaraftis}. Our routing layer builds on classical components: shortest paths with Dijkstra's algorithm~\cite{dijkstra}, goal-directed search with $A^*$~\cite{hart} and optimal linear assignment~\cite{jv,crouse}. What the project adds is the combination of an ED offload queue with shadow-bed reservations inside the dispatch cost, evaluated against a nearest-hospital baseline.
+
+\subsection{Report outline}
+Section~\ref{sec:problem} defines the problem, Section~\ref{sec:network} the network and traffic model, Section~\ref{sec:ed} the ED queues and survival model. Section~\ref{sec:policies} describes the two dispatch policies, Section~\ref{sec:arch} the software and verification, Section~\ref{sec:scen} the scenarios, Section~\ref{sec:results} the results and Section~\ref{sec:limits} the limits.
+
+%============================== 2 PROBLEM ==============================
+\section{Problem: RTA versus RTP}\label{sec:problem}
+The baseline objective is the response time to arrival at the scene,
+\[
+\RTA_i = t_{\text{arrive\_scene},i}-t_{\text{spawn},i}.
+\]
+The clinically relevant quantity is the response time to a treatment bed,
+\begin{equation}\label{eq:rtp}
+\RTP_i = t_{\text{ER\_bed},i}-t_{\text{spawn},i}
+= T_{\text{wait},i}+T_{\text{drive\_scene},i}+\tau_{\text{stab}}(s_i)+T_{\text{drive\_hosp},i}+W_{q,h(i)}(t),
+\end{equation}
+where $s_i\in\{1,2,3\}$ is the triage severity, $\tau_{\text{stab}}$ the on-scene stabilisation time and $W_{q,h}$ the offload wait at hospital $h$. Both $\RTA$ and $\RTP$ are measured from the \emph{spawn tick} of the incident (in the code, \texttt{er\_bed\_tick} $-$ \texttt{spawn\_tick}), so time spent waiting for an ambulance is part of the KPI.
+
+\begin{keybox}[Two failure modes of the baseline]
+\textbf{(1) ED overload:} the closest clinics have $c_h\in[2,3]$ bays, so their offload queue $W_{q,h}$ grows when every patient is sent there.\\
+\textbf{(2) Mid-trip link failure:} a static free-flow path fails when a link collapses after dispatch; the ambulance only turns back once it reaches the closed link.
+\end{keybox}
+
+\textbf{Objective.} Compare the baseline ($\RTA$-only, nearest ED, static path) with the adaptive policy ($\RTP$-based assignment, shadow beds, online $A^*$ rerouting) on identical incident and disruption schedules.
+
+%============================== 3 NETWORK ==============================
+\section{Network and Traffic Model}\label{sec:network}
+The simulator uses a stylised ``tactical sector'' map of 40 nodes and 148 directed links, drawn on a $1280\times720$ px canvas at 5.6 m per pixel (about $7.2\times4.0$ km). Six zones group the nodes; five hospitals and four ambulance stations are attached to nodes (Figure~\ref{fig:map}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figs/fig_map.pdf}
+\caption{Network of the simulator: zones, hospitals H1--H5, stations S1--S4 and the two collapsible links C1 and C2 used in scenarios S2 and S4.}\label{fig:map}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\rowcolor{IRteal}\hc{Road class} & \hc{Motorway} & \hc{Primary} & \hc{Secondary} & \hc{Tertiary}\\
+Directed links & 14 & 66 & 54 & 14\\
+\end{tabular}
+\caption{Directed links by road class (148 in total).}
+\end{table}
+
+Each link $e=(u,v)$ has free-flow time $t_{0,e}=3.6L_e/v_{0,e}$ (s), capacity $C_e$, flow $q_e(t)$ and a disruption state $\xi_e(t)\in\{0,1,2\}$ (open, congested, collapsed). The dynamic traversal time follows the Bureau of Public Roads (BPR) volume-delay function~\cite{bpr}:
+\begin{equation}\label{eq:bpr}
+w_e(t)=
+\begin{cases}
+M_{\text{block}}=10^{6}\ \text{s} & \xi_e(t)=2,\\[4pt]
+\dfrac{t_{0,e}}{\gamma_{\text{siren}}(r_e)}\bigl[1+\alpha_e\,r_e^{\beta_e}\bigr] & \xi_e(t)\in\{0,1\},
+\end{cases}
+\end{equation}
+with $r_e=q_e/C_e$, $\alpha_e=0.15$ ($0.25$ on signalised arterials), $\beta_e=4$ and a siren speed-up $\gamma_{\text{siren}}(r)=1+0.35\,e^{-0.8r^2}$ (Figure~\ref{fig:bpr}). A collapsed link gets a prohibitive weight, so shortest-path search avoids it without changing the graph.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\textwidth]{figs/fig_bpr.pdf}
+\caption{Relative traversal time $w_e/t_{0,e}$ against the volume/capacity ratio, including the siren speed-up.}\label{fig:bpr}
+\end{figure}
+
+%============================== 4 ED ==============================
+\section{ED Queues, Shadow Beds and Survival}\label{sec:ed}
+\subsection{Shadow beds}
+Hospital $h$ has $c_h$ acute bays and a mean treatment time $\tau_{\text{treat},h}$. To prevent several ambulances racing to the same last bay, the adaptive router tracks the effective occupancy
+\[
+N_{\text{eff},h}(t)=n_{\text{phys},h}(t)+n_{\text{shadow},h}(t),
+\]
+where $n_{\text{shadow},h}$ counts ambulances already assigned to $h$ and still en route. With the sorted remaining clearance times of the occupied bays $r_{h,1}\le r_{h,2}\le\dots$, the deterministic offload wait of the next patient is
+\begin{equation}\label{eq:wq}
+W^{\det}_{q,h}(t)=
+\begin{cases}
+0 & N_{\text{eff},h}<c_h,\\[4pt]
+r_{h,\,N_{\text{eff},h}-c_h+1}+\Bigl\lfloor \dfrac{N_{\text{eff},h}-c_h}{c_h}\Bigr\rfloor\tau_{\text{treat},h} & N_{\text{eff},h}\ge c_h.
+\end{cases}
+\end{equation}
+
+\textbf{Assumptions.} At $t=0$ every occupied bay has a remaining time equal to the mean treatment time of its hospital (for example two bays of 1080 s at H1). When an ambulance arrives, the simulator holds it in a \texttt{HANDOVER\_AT\_ER} state for 2 ticks before the bed is used. A hospital counts as overflowing when a patient arrives while $N_{\text{eff},h}\ge c_h$.
+
+\subsection{Facilities}
+Table~\ref{tab:fac} lists the five facilities. Bay counts and treatment times are the team's \emph{model parameters}: external references confirm that each facility exists, not its capacity.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}llp{2.6cm}ccc@{}}
+\rowcolor{IRteal}\hc{ID} & \hc{Empirical facility} & \hc{Simulator label} & \hc{$c_h$} & \hc{$\tau_{\text{treat}}$ (min)} & \hc{$n_{\text{phys}}(0)$}\\
+H1 & EHS Salim Zemirli (El Harrach) & Metro Trauma & 8 & 18 & 2\\
+H2 & EHS Hassen Badi, Belfort & North Med & 5 & 20 & 1\\
+H3 & Polyclinique 5 Juillet & East Clinic & 3 & 24 & 2\\
+H4 & Polyclinique Cit\'e 08 Mai 1945 & Midtown ER & 2 & 25 & 2 (full)\\
+H5 & Clinique du Sahel & West Clinic & 2 & 22 & 1\\
+\end{tabular}
+\caption{Facility parameters.}\label{tab:fac}
+\end{table}
+
+\subsection{Survival model}
+Survival is a \emph{model-estimated} probability that depends on $\RTP$ through a logistic curve,
+\[
+S_s(\RTP)=\bigl[1+e^{\kappa_s(\RTP-T_{50,s})}\bigr]^{-1},
+\]
+with the parameters of Table~\ref{tab:surv}, taken from the project specification (source cited there~\cite{pmc}). For critical patients, $S_3(27.5)=42.6\,\%$ and $S_3(7.5)=89.1\,\%$ (Figure~\ref{fig:surv}): the 20-minute reduction of Figure~\ref{fig:rtp} is worth 46.5 percentage points \emph{in the model}.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lccc@{}}
+\rowcolor{IRteal}\hc{Severity $s$} & \hc{Meaning} & \hc{$\kappa_s$ (min$^{-1}$)} & \hc{$T_{50,s}$ (min)}\\
+3 & Critical & 0.12 & 25\\
+2 & Urgent & 0.05 & 60\\
+1 & Minor & 0.02 & 120\\
+\end{tabular}
+\caption{Survival-curve parameters per severity.}\label{tab:surv}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\textwidth]{figs/fig_survival.pdf}
+\caption{Logistic survival curve for severity 3 with the two strategies of the worked example.}\label{fig:surv}
+\end{figure}
+
+\subsection{Parameter assumptions and calibration}
+\begin{itemize}
+  \item \textbf{Bays and treatment times} (Table~\ref{tab:fac}) are assumed simulation parameters chosen to reflect small clinics next to larger referral hospitals. They were not calibrated against hospital records, and no sensitivity study has been run yet.
+  \item \textbf{Survival parameters} come from the cited specification. They were not re-fitted or clinically validated in this project, so survival results must be read as comparisons between policies inside the model.
+  \item \textbf{Empirical facility names} only anchor the scenario in a real corridor; the simulator itself runs on the stylised map of Figure~\ref{fig:map}.
+\end{itemize}
+
+%============================== 5 POLICIES ==============================
+\section{Dispatch Policies}\label{sec:policies}
+\subsection{Baseline (naive) policy}
+Incidents are served first-in-first-out. Paths use free-flow shortest paths (binary-heap Dijkstra) and a collapse is ignored until the ambulance reaches the tail node of the blocked link, which is then banned before the path is recomputed. The hospital is the one with the smallest free-flow time, regardless of its bay load.
+
+\subsection{Adaptive policy}
+Every tick (30 s) the adaptive router runs the four stages of Figure~\ref{fig:pipe}.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=5mm,>=Stealth,
+  box/.style={draw=IRteal,fill=IRteal!8,rounded corners=3pt,minimum width=3.3cm,minimum height=1.25cm,align=center,font=\small\sffamily}]
+\node[box] (a) {\textbf{1. Dynamic costs}\\BPR + siren, $w_e(t)$};
+\node[box,right=of a] (b) {\textbf{2. Shadow beds}\\$N_{\text{eff},h}$, $W^{\det}_{q,h}$};
+\node[box,right=of b] (c) {\textbf{3. Assignment}\\cost matrix $C_{a,i}$, LAPJV};
+\node[box,right=of c] (d) {\textbf{4. Reroute}\\on collapse or gain};
+\draw[->,thick,IRteal] (a)--(b); \draw[->,thick,IRteal] (b)--(c); \draw[->,thick,IRteal] (c)--(d);
+\draw[->,dashed,IRorange,thick] (d.south) -- ++(0,-0.55) -| (a.south) node[pos=0.25,below,font=\scriptsize\sffamily,text=IRorange]{next tick (30 s)};
+\end{tikzpicture}
+\caption{One decision cycle of the adaptive policy.}\label{fig:pipe}
+\end{figure}
+
+\textbf{Joint cost.} For ambulance $a$, waiting incident $i$ and hospital $h$ the projected $\RTP$ cost is
+\begin{multline}\label{eq:J}
+J(a,i,h;t)=d_G(v_a,v_i;t)+\tau_{\text{stab}}(s_i)+d_G(v_i,v_h;t)+W^{\det}_{q,h}(t)\\
++P_{\text{over}}\max\bigl(0,N_{\text{eff},h}-c_h+1\bigr)-\delta_{\text{hyst}}\,\mathbb{I}(\text{prev}_a=(i,h)),
+\end{multline}
+with $d_G$ the dynamic $A^*$ travel time under $w_e(t)$, $P_{\text{over}}=10{,}000$ s making a saturated hospital unattractive while another has a free bay, and $\delta_{\text{hyst}}=90$ s preventing oscillation.
+
+\textbf{Triage-weighted assignment.} With $h^*(a,i,t)=\arg\min_h J(a,i,h;t)$, the weights $s_i^2\in\{1,4,9\}$ and an aging term $\omega_{\text{age}}=15$ s per tick,
+\begin{equation}\label{eq:C}
+C_{a,i}(t)=\frac{J\bigl(a,i,h^*(a,i,t);t\bigr)}{s_i^{2}}-\omega_{\text{age}}\,(t-t_{\text{spawn},i}).
+\end{equation}
+Padded with slack columns, this bipartite assignment is solved to optimality with \texttt{scipy.optimize.\allowbreak linear\_sum\_assignment}~\cite{scipy}.
+
+\textbf{How $J$ relates to $\RTP$.} $J$ is the \emph{remaining} projected time to a bed, used to compare options at the current tick. The time an incident has already waited is identical for every ambulance--hospital option of that incident, so it does not change which option is best for it. The aging term $\omega_{\text{age}}$ in $C_{a,i}$ only changes the \emph{order} in which waiting incidents are served; it is not added to $\RTP$, which is measured separately from the spawn tick (Section~\ref{sec:problem}). The hospital is chosen per pair by $h^*$, then the ambulance--incident assignment is solved; the policy is therefore a two-stage procedure, not a simultaneous three-index optimisation.
+
+\textbf{Path search.} Paths use $A^*$ on the dynamic weights $w_e(t)$ with the heuristic $h(u)=\lVert p_u-p_{\text{goal}}\rVert/35\ \text{m/s}$, the straight-line distance at a peak speed of 35 m/s. This is an admissible lower bound, because no link can be traversed faster than that speed, and ties are broken deterministically. Collapsed links are passed to the search as banned edges.
+
+\textbf{Online rerouting.} An ambulance \texttt{TO\_SCENE} or \texttt{TO\_HOSP} with remaining path $\pi_a(t)$ is rerouted if some $e\in\pi_a(t)$ has $\xi_e(t)=2$ (immediately) or if the cooldown has elapsed and the best alternative improves $J$ by more than $\delta_{\text{hyst}}$.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\rowcolor{IRteal}\hc{} & \hc{Baseline (naive)} & \hc{Adaptive}\\
+Incident order & First-in-first-out & Severity-weighted ($s_i^2$) with aging\\
+Hospital choice & Nearest, free-flow time & Minimises projected $\RTP$, sees bay load\\
+Path & Static free-flow Dijkstra & Dynamic $A^*$ on $w_e(t)$\\
+Link collapse & Turns back at the closed link & Reroutes on the same tick\\
+\end{tabularx}
+\caption{Policy comparison.}
+\end{table}
+
+%============================== 6 ARCHITECTURE ==============================
+\section{Software Architecture and Verification}\label{sec:arch}
+The engine and the 2.5D visualisation are decoupled through JSON files (Figure~\ref{fig:arch}). A twin-world simulator advances the naive and adaptive worlds over 200 ticks of 30 s on one frozen schedule, with a fixed random seed.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[>=Stealth,font=\small\sffamily,
+  blk/.style={draw=IRteal,fill=IRteal!8,rounded corners=3pt,align=center,minimum height=2.3cm,text width=3.6cm},
+  ttl/.style={font=\bfseries\sffamily,text=IRteal}]
+\node[blk] (data) {\textbf{data/}\\[2pt]\texttt{city\_map.json}\\\texttt{scenarios.json}\\\texttt{theme\_palette.json}};
+\node[blk,right=1.5cm of data] (eng) {\textbf{src/ engine}\\[2pt]\texttt{sim\_engine.py}\\\texttt{adaptive\_router.py}\\\texttt{naive\_router.py}\\\texttt{kpi\_aggregator.py}};
+\node[blk,right=1.5cm of eng] (ui) {\textbf{ui/}\\[2pt]2.5D duel view\\scorecard overlay};
+\draw[->,thick,IRteal] (data)--node[above,font=\scriptsize]{map, scenarios}(eng);
+\draw[->,thick,IRteal] (eng)--node[above,font=\scriptsize]{trace JSON}(ui);
+\node[draw=IRorange,fill=IRorange!8,rounded corners=3pt,align=center,text width=8cm,minimum height=1cm,below=0.9cm of eng] (ver) {\textbf{tests/ and scripts/}\\invariants, property tests, JSON validator};
+\draw[->,dashed,IRorange,thick] (ver)--(eng);
+\draw[->,dashed,IRorange,thick] (ver.west)-|(data.south);
+\end{tikzpicture}
+\caption{Data flow and verification layer.}\label{fig:arch}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lll@{}}
+\rowcolor{IRteal}\hc{Module} & \hc{Role} & \hc{Owner}\\
+\texttt{adaptive\_router.py}, \texttt{sim\_engine.py}, \texttt{ui/} & Adaptive policy, simulator, 2.5D map & Sabri\\
+\texttt{naive\_router.py}, \texttt{kpi\_aggregator.py}, \texttt{tests/} & Baseline, KPIs, invariant tests & Ayham\\
+\texttt{scenarios.json}, \texttt{docs/}, \texttt{scripts/} & Scenarios, parameters, QA, runbook & Meriem\\
+\end{tabular}
+\caption{Module ownership.}
+\end{table}
+
+The repository contains six test modules (router, contract, map-integrity and scenario-schema tests, including property-based tests with Hypothesis~\cite{hyp}), a stateless gate script and a JSON validator (\texttt{scripts/validate\_json\_configs.py}). The validator checks that scenario nodes and links exist in the map, that severities lie in $\{1,2,3\}$, that spawn ticks lie in $[0,199]$ and that every palette colour is a valid \texttt{\#RRGGBB} code. At the time of writing, the seven scenario-schema tests and the validator were run and pass; the full \texttt{pytest}/Hypothesis suite and the gate script are to be re-run by the team on the final commit, and their results are not reported here.
+
+%============================== 7 SCENARIOS ==============================
+\section{Benchmark Scenarios}\label{sec:scen}
+Four scenarios share 200 ticks of 30 s (100 minutes) and differ in incident load, link collapses and background traffic ($v/c$).
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}llcccc@{}}
+\rowcolor{IRteal}\hc{ID} & \hc{What it tests} & \hc{Incidents} & \hc{Critical ($s=3$)} & \hc{Collapses} & \hc{$v/c$}\\
+S1 & Policy behaviour without disruptions & 12 & 4 & none & 0.40\\
+S2 & Rerouting around collapsed links & 9 & 5 & 2 (ticks 30, 55) & 0.80\\
+S3 & ED queues and shadow beds & 8 & 4 & none & 0.60\\
+S4 & Combined stress: queues and collapses & 18 & 9 & 2 (ticks 40, 60) & 0.90\\
+\end{tabular}
+\caption{Scenarios as defined in \texttt{data/scenarios.json}. KPIs are computed on the incidents completed within the 200 ticks.}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figs/fig_incidents.pdf}
+\caption{Incident locations in S3 and S4, coloured by severity. S4 also collapses links C1 and C2 (orange).}\label{fig:inc}
+\end{figure}
+
+The complete incident lists are in Appendix~\ref{app:inc}.
+
+%============================== 8 RESULTS ==============================
+\section{Results}\label{sec:results}
+\textbf{Metrics.} For each KPI the table reports the \emph{relative} change from the baseline value $x_{\text{naive}}$ to the adaptive value $x_{\text{adaptive}}$, $100\,(x_{\text{adaptive}}-x_{\text{naive}})/x_{\text{naive}}$. This matches how \texttt{kpi\_aggregator.py} computes \texttt{pct\_improvement}, so the survival figures are relative changes of the \emph{model-estimated} mean survival probability, not percentage points. Critical $\RTP$ is the mean over severity-3 incidents that completed within the run. Table~\ref{tab:score} is the official team scorecard of 6 December 2026 (seed 42).
+
+\begin{table}[H]\centering
+\begin{tabular}{@{}lccc@{}}
+\rowcolor{IRteal}\hc{Scenario} & \hc{Critical RTP} & \hc{Blocked-link hits} & \hc{Model-est. survival (relative)}\\
+S1 & \cellcolor{IRteal!22}$-12.5\,\%$ & $0\to0$ & \cellcolor{IRteal!22}$+0.9\,\%$\\
+S2 & \cellcolor{IRteal!22}$-1.7\,\%$ & \cellcolor{IRteal!22}$2\to0$ & $0\,\%$\\
+S3 & \cellcolor{IRteal!45}$\mathbf{-69.5\,\%}$ & $0\to0$ & \cellcolor{IRteal!45}$\mathbf{+23.8\,\%}$\\
+S4 & \cellcolor{IRteal!22}$-14.1\,\%$ & \cellcolor{IRteal!22}$4\to0$ & \cellcolor{IRteal!22}$+2.8\,\%$\\
+\end{tabular}
+\caption{Adaptive versus naive policy (shaded cells = improvement).}\label{tab:score}
+\end{table}
+
+\subsection*{Absolute values}
+\IfFileExists{absolute_kpis.tex}{\input{absolute_kpis.tex}}{\begin{warnbox}[Absolute KPI table not yet generated]
+Run \texttt{python scripts/generate\_scorecard.py --latex absolute\_kpis.tex} on the final commit and place the file next to \texttt{report.tex}. The table of mean RTA, critical $\RTP$, overflow events, ramping minutes, blocked-link hits and survival for each policy appears here after the next compilation.
+\end{warnbox}}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figs/fig_scorecard.pdf}
+\caption{Scorecard of Table~\ref{tab:score}.}\label{fig:score}
+\end{figure}
+
+\begin{keybox}[Reading the results]
+\begin{itemize}
+  \item The adaptive policy shortens critical $\RTP$ in all four scenarios.
+  \item In S2 and S4 it removes every blocked-link hit by rerouting on the tick a link collapses. In S2 the trips are barely faster ($-1.7\,\%$, survival unchanged): rerouting mainly avoids collisions rather than saving time.
+  \item The ED surge (S3) gives the largest gain, because patients are no longer sent to the saturated nearest clinic: critical $\RTP$ $-69.5\,\%$, model-estimated survival $+23.8\,\%$ (relative). The small changes in S1 and S4 ($+0.9\,\%$, $+2.8\,\%$) should not be over-interpreted from a single seed.
+\end{itemize}
+\end{keybox}
+
+\section{Limits and Future Work}\label{sec:limits}
+\begin{warnbox}[Limits]
+\begin{itemize}
+  \item Bay counts, treatment times and drive times are assumed model parameters, not hospital data, and have not been calibrated or tested for sensitivity.
+  \item The survival model comes from the project specification and was not calibrated or clinically validated here; survival figures are model estimates.
+  \item The map is a stylised sector, not a street-level model of Algiers.
+  \item All results use a single random seed (42) and the scorecard gives relative changes without dispersion measures.
+  \item KPIs are computed on incidents completed within 200 ticks.
+  \item The full test suite results are not reported in this version.
+\end{itemize}
+\end{warnbox}
+\textbf{Next steps:} run several seeds and report means and confidence intervals, use longer horizons so every incident completes, place collapses on the real routes, calibrate bays and treatment times with hospital data, and study the sensitivity to $P_{\text{over}}$, $\delta_{\text{hyst}}$ and $\omega_{\text{age}}$.
+
+%============================== REFERENCES ==============================
+\begin{thebibliography}{99}
+\bibitem{bpr} Bureau of Public Roads, \emph{Traffic Assignment Manual}, U.S. Department of Commerce, Urban Planning Division, Washington, D.C., 1964.
+\bibitem{dijkstra} E.~W. Dijkstra, A note on two problems in connexion with graphs, \emph{Numerische Mathematik} 1:269--271, 1959.
+\bibitem{hart} P.~E. Hart, N.~J. Nilsson, B.~Raphael, A formal basis for the heuristic determination of minimum cost paths, \emph{IEEE Trans. Systems Science and Cybernetics} 4(2):100--107, 1968.
+\bibitem{jv} R.~Jonker, A.~Volgenant, A shortest augmenting path algorithm for dense and sparse linear assignment problems, \emph{Computing} 38:325--340, 1987.
+\bibitem{crouse} D.~F. Crouse, On implementing 2D rectangular assignment algorithms, \emph{IEEE Trans. Aerospace and Electronic Systems} 52(4):1679--1696, 2016.
+\bibitem{psaraftis} H.~N. Psaraftis, M.~Wen, C.~A. Kontovas, Dynamic vehicle routing problems: three decades and counting, \emph{Networks} 67(1):3--31, 2016.
+\bibitem{brotcorne} L.~Brotcorne, G.~Laporte, F.~Semet, Ambulance location and relocation models, \emph{European Journal of Operational Research} 147(3):451--463, 2003.
+\bibitem{hyp} D.~R. MacIver, Z.~Hatfield-Dodds et al., Hypothesis: a new approach to property-based testing, \emph{Journal of Open Source Software} 4(43):1891, 2019.
+\bibitem{scipy} SciPy documentation, \texttt{scipy.optimize.linear\_sum\_assignment}. \url{https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html}
+\bibitem{pmc} Survival-versus-delay model cited in the project's \texttt{VARIABLES\_AND\_MAP\_SPEC.md}, \S2.4. \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC12022337/}
+\bibitem{sahel} Clinique du Sahel, Bab Ezzouar: contact page, \url{https://clinique-sahel.dz/contact/}; commune data: \url{https://geoalgeria.com/fr/commune/16-bab-ezzouar}. (Facility locations; bay counts are not published there.)
+\end{thebibliography}
+
+%============================== APPENDICES ==============================
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Incident Lists}\label{app:inc}
+Generated from \texttt{data/scenarios.json}.
+{\rowcolors{2}{IRteal!7}{white}
+\input{appendix_incidents.tex}}
+
+\section{Reproducing the Results}
+\begin{tcolorbox}[enhanced,colback=IRnavy,colframe=IRnavy,arc=2pt,left=6pt,right=6pt]
+\begin{Verbatim}[fontsize=\footnotesize,formatcom=\color{IRcyan}]
+# validate the JSON data files
+python scripts/validate_json_configs.py
+
+# run one scenario (seed 42)
+python -c "from src.sim_engine import run_engine; \
+  run_engine(scenario_id='SCENARIO_3_LOCAL_ED_OVERCROWDING_SURGE', seed=42)"
+
+# regenerate the scorecard for all scenarios
+python scripts/generate_scorecard.py
+
+# write the absolute-KPI table used in Section 8
+python scripts/generate_scorecard.py --latex absolute_kpis.tex
+\end{Verbatim}
+\end{tcolorbox}
+\end{document}
