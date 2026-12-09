@@ -588,3 +588,23 @@ def test_physical_travel_uses_dynamic_congestion_weight():
     ambulance = advanced["ambulances"][0]
     assert ambulance["current_node"] == "A"
     assert ambulance["edge_traversal_remaining_s"] == 60.0
+
+
+def test_all_four_scenarios_complete_and_deterministic(tmp_path):
+    """All 4 canonical scenarios must pass invariants and match SHA-256 across runs."""
+    import json
+    from pathlib import Path
+
+    scenarios_data = json.loads((Path(__file__).resolve().parent.parent / "data" / "scenarios.json").read_text(encoding="utf-8"))
+    scenario_ids = list(scenarios_data.keys())
+    assert len(scenario_ids) == 4
+
+    for idx, sid in enumerate(scenario_ids):
+        p1 = run_engine(scenario_id=sid, seed=42, max_ticks=200, output_path=str(tmp_path / f"r1_{idx}.json"))
+        p2 = run_engine(scenario_id=sid, seed=42, max_ticks=200, output_path=str(tmp_path / f"r2_{idx}.json"))
+        h1 = hashlib.sha256(canonical_payload_bytes(p1)).hexdigest()
+        h2 = hashlib.sha256(canonical_payload_bytes(p2)).hexdigest()
+        assert h1 == h2, f"{sid} trace SHA-256 non-deterministic"
+        assert all(v != "failed" for v in p1["trace"]["invariant_status"].values()), f"{sid} invariant failed: {p1['trace']['invariant_status']}"
+        assert len(p1["trace"]["completed_incidents"]) > 0, f"{sid} completed 0 incidents"
+

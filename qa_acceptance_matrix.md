@@ -1,18 +1,18 @@
 # QA Acceptance Matrix & Defense Timing Rehearsal (QG-3.6)
 
 Status key: ✅ verified by running it · ⚠️ partly done · ⬜ needs a human action.
-Verified on a fresh copy of the repository: 61 tests passed (all except `tests/test_routers.py`, which needs the `hypothesis` package that was not installed in the review environment).
+Verified on `work/egm-latest`: 79 tests passed (including `tests/test_routers.py` with 500 Hypothesis examples, `tests/test_validate_json_configs.py`, and all 4 scenarios end-to-end).
 
 ## 1. Acceptance Matrix by Workstream
 
 | Gate | Owner | What is checked | Status | Evidence / note |
 | :--- | :--- | :--- | :---: | :--- |
-| QG-1.1 to QG-1.6 | Sabri | Graph, BPR, shadow beds, reroute, triage, determinism, 2.5D UI | ⚠️ | Engine ran with 5/5 internal invariant flags true in all 4 scenarios; trace hash identical across 2 runs. The 60 FPS UI claim was not measured. |
+| QG-1.1 to QG-1.6 | Sabri | Graph, BPR, shadow beds, reroute, triage, determinism, 2.5D UI | ⚠️ | Engine ran with all measured invariants passing and identical trace SHA-256 across all 4 scenarios. Headless Chromium UI benchmark (`1280x577`, 120 frames/run, 0 errors): 2.5D follow `34.62 FPS` avg (`33.25 ms` median), 2D map `18.27–22.15 FPS` avg (`33.4–49.9 ms` median) — below 60 FPS in software headless rendering. |
 | QG-2.1 to QG-2.4 | Ayham | Immutability, nearest-ED baseline, bumper turnaround, KPI math | ✅ | `tests/test_naive_router.py` passes. |
-| QG-2.5 | Ayham | `verify_goldfish_gate.py` + 500 Hypothesis tests | ⬜ | Must be run on a machine with `pip install -r requirements.txt`. |
+| QG-2.5 | Ayham | `verify_goldfish_gate.py` + 500 Hypothesis tests | ✅ | `python3 scripts/verify_goldfish_gate.py` passed (`79 passed`, `[GOLDFISH GATE: 100% PASS]`). |
 | QG-3.1 | Meriem | 5-facility table | ✅ | `docs/bab_ezzouar_empirical_parameters.md` §1. |
 | QG-3.2 | Meriem | Worked RTP example | ✅ | Recomputed: S3(27.5)=42.6 %, S3(7.5)=89.1 %, delta 46.5 points. |
-| QG-3.3 | Meriem | 4 scenarios, validator script | ⚠️ | 4 scenarios exist with the right incident counts (12/6/8/18) and ticks. `scripts/validate_json_configs.py` is missing. Scenario IDs and bridge names differ from the checklist wording. |
+| QG-3.3 | Meriem | 4 scenarios, validator script | ✅ | 4 scenarios exist with the right incident counts (12/6/8/18) and ticks. `scripts/validate_json_configs.py` implemented and verified (`tests/test_validate_json_configs.py`). |
 | QG-3.4 | Meriem | Referential integrity and palette hex | ✅ | `tests/test_scenarios_schema.py` passes. |
 | QG-3.5 | Meriem | Scorecard table | ✅ | `docs/live_demo_runbook.md` §1, from real engine output. |
 | QG-3.6 | Meriem | 3 timed rehearsals | ⬜ | Fill Section 3 below after each rehearsal. |

@@ -20,7 +20,11 @@ import random
 from typing import Any
 
 from contracts.schema import DispatchAction, SeamSnapshot, validate_dispatch_actions
-from src.routers.adaptive_router import bpr_edge_time, effective_occupancy, route_adaptive
+from src.routers.adaptive_router import (
+    bpr_edge_time,
+    effective_occupancy,
+    route_adaptive,
+)
 from src.routers.naive_router import select_naive_dispatches
 from src.telemetry.kpi_aggregator import compare_naive_vs_adaptive, compute_run_kpis
 
