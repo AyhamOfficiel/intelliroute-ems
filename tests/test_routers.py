@@ -539,8 +539,8 @@ def test_hospital_queue_wait_depth_aware():
 
 def test_scenario_traffic_is_applied_to_graph_costs(tmp_path):
     """Scenario v/c inputs must change road flow and BPR travel time."""
-    normal = run_engine(scenario_id="SCENARIO_1_NORMAL_BASELINE", max_ticks=1, output_path=str(tmp_path / "normal.json"))
-    stress = run_engine(scenario_id="SCENARIO_4_COMPOUND_STRESS_ALL_ERS_FULL", max_ticks=1, output_path=str(tmp_path / "stress.json"))
+    normal = run_engine(scenario_id="SCENARIO_1_UNCONGESTED_BASELINE", max_ticks=1, output_path=str(tmp_path / "normal.json"))
+    stress = run_engine(scenario_id="SCENARIO_4_COMPOUND_REGIONAL_SATURATION", max_ticks=1, output_path=str(tmp_path / "stress.json"))
     normal_edge = normal["graph"]["adjacency"]["W01"][0]
     stress_edge = stress["graph"]["adjacency"]["W01"][0]
     assert normal_edge["flow_vph"] > 0

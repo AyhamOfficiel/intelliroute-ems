@@ -629,7 +629,7 @@ def build_payload(trace: dict[str, Any], final_snapshot: SeamSnapshot, twin_snap
         "edge_collapses": list(final_snapshot.get("graph", {}).get("collapsed_edges", [])),
         "graph": final_snapshot.get("graph", {}),
         "ticks": list(trace.get("ticks", [])),
-        "scenario_id": trace.get("scenario_id", "SCENARIO_1_NORMAL_BASELINE"),
+        "scenario_id": trace.get("scenario_id", "SCENARIO_1_UNCONGESTED_BASELINE"),
         "seed": trace.get("seed", DEFAULT_SEED),
         TRACE_KEY: trace,
     }
@@ -650,7 +650,7 @@ def write_payload(payload: dict[str, Any], path: str = PAYLOAD_PATH) -> None:
 def run_engine(
     map_path: str = MAP_PATH,
     scenario_path: str = SCENARIO_PATH,
-    scenario_id: str = "SCENARIO_1_NORMAL_BASELINE",
+    scenario_id: str = "SCENARIO_1_UNCONGESTED_BASELINE",
     seed: int = DEFAULT_SEED,
     max_ticks: int = MAX_TICKS,
     dt_seconds: float = DT_SECONDS,
