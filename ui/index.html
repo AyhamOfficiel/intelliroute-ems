@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IntelliRoute EMS — Cyberpunk Tactical 2.5D/2D Dispatch Map</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230B1120'/><path d='M6 3h4v3h3v4h-3v3H6v-3H3V6h3z' fill='%2300F5D4'/></svg>">
+<title>IntelliRoute EMS — Tactical Dispatch Map</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   html, body {
@@ -50,18 +51,41 @@
     flex-direction: column;
     gap: 5px;
     align-items: flex-start;
+    max-width: calc(100vw - 205px);
   }
   #hud-top-right {
     position: fixed;
     top: 8px; right: 10px;
     z-index: 25;
     display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 52vw;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 162px;
   }
+  .hud-row {
+    display: flex;
+    gap: 4px;
+  }
+  .hud-row > .hud-btn {
+    flex: 1;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 5px;
+    font-size: 10px;
+  }
+  select.hud-btn {
+    appearance: auto;
+    outline: none;
+    color: #00F5D4;
+    background: rgba(9, 12, 24, 0.95);
+    width: 100%;
+    font-size: 10px;
+    pointer-events: auto;
+    user-select: auto;
+  }
+  #follow-readout { display: none; }
+  #follow-readout.visible { display: inline-flex; }
   .hud-btn {
     cursor: pointer;
     font-family: inherit;
@@ -145,6 +169,11 @@
     font-size: 10px;
     color: #FF9F1C;
   }
+  @media (max-width: 900px) {
+    #hud-top-left { max-width: calc(100vw - 20px); }
+    #hud-top-right { top: auto; bottom: 10px; right: 10px; width: auto; flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 20px); }
+    #hud-footer { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -153,55 +182,65 @@
 </div>
 
 <div id="hud-top-left">
-  <div class="hud-panel">
+  <div class="hud-panel" style="flex-wrap:wrap;">
     <span class="dot-pulse"></span>
-    <span>INTELLIROUTE EMS</span>
+    <span>INTELLIROUTE</span>
     <span class="stat-sep">|</span>
-    <span>T <span class="stat-val" id="stat-time-val">00:00</span></span>
+    <span><span class="stat-val" id="stat-time-val">00:00</span></span>
     <span class="stat-sep">|</span>
-    <span id="stat-unit-val" class="stat-amber">AMB-1→SCENE</span>
+    <span>DELIVERED: <b class="stat-val" id="kpi-delivered-val">0</b></span>
     <span class="stat-sep">|</span>
-    <span>ROUTE <span class="stat-val" id="stat-route-val">0m</span></span>
+    <span>SOS: <b class="stat-pink" id="kpi-sos-val">0</b></span>
     <span class="stat-sep">|</span>
-    <span>DELTA <span id="stat-delta-val">0m</span></span>
+    <span>ACCIDENTS: <b class="stat-amber" id="kpi-hazards-val">0</b></span>
     <span class="stat-sep">|</span>
-    <span id="stat-status" class="stat-tag">ADAPTIVE OR</span>
+    <span>WAITS AVOIDED: <b class="stat-amber" id="kpi-ovr-val">0</b></span>
   </div>
-  <div id="amb-strip">
+  <div id="amb-strip" style="flex-wrap:wrap;">
     <button class="amb-chip" data-amb-id="AMB-1">[1] AMB-1</button>
     <button class="amb-chip" data-amb-id="AMB-2">[2] AMB-2</button>
     <button class="amb-chip" data-amb-id="AMB-3">[3] AMB-3</button>
     <button class="amb-chip" data-amb-id="AMB-4">[4] AMB-4</button>
-    <span class="hud-panel" style="padding:2px 7px; font-size:10px;">
-      <span>OVR: <b class="stat-pink" id="kpi-ovr-val">0 vs 0</b></span>
-      <span class="stat-sep">|</span>
-      <span>REROUTES: <b class="stat-val" id="kpi-reroute-val">0</b></span>
-    </span>
+  </div>
+  <div class="hud-panel" id="follow-readout" style="padding:3px 8px; font-size:10px; flex-wrap:wrap;">
+    <span id="stat-unit-val" class="stat-amber">AMB-1 → H1 (0/0 free)</span>
+    <span class="stat-sep">|</span>
+    <span>DIST <b class="stat-val" id="stat-dist-val">0m</b></span>
+    <span class="stat-sep">•</span>
+    <span>RUN <b class="stat-val" id="stat-run-val">0m</b></span>
+    <span class="stat-sep">•</span>
+    <span>ETA <b class="stat-val" id="stat-eta-val">0.0m</b></span>
+    <span class="stat-sep">|</span>
+    <span id="stat-saved-val" class="stat-tag">0 km/h</span>
   </div>
 </div>
 
 <div id="hud-top-right">
-  <button class="hud-panel hud-btn" id="cam-pill"><span id="cam-label">VIEW: 2D MAP [V]</span></button>
-  <button class="hud-panel hud-btn" id="obs-pill"><span id="obs-type-label">HAZARD: CRASH [O]</span></button>
-  <button class="hud-panel hud-btn" id="layer-pill"><span id="layer-label">MODE: DUEL [D]</span></button>
-  <button class="hud-panel hud-btn" id="clear-pill">CLEAR [C]</button>
-  <button class="hud-panel hud-btn" id="mute-pill">SFX: ON [M]</button>
+  <select class="hud-panel hud-btn" id="scenario-select" aria-label="Select Scenario">
+    <option value="S1">S1: Normal</option>
+    <option value="S2">S2: Bridges</option>
+    <option value="S3">S3: ER Surge</option>
+    <option value="S4">S4: Crisis</option>
+  </select>
+  <div class="hud-row">
+    <button class="hud-panel hud-btn" id="cam-pill"><span id="cam-label">2D [V]</span></button>
+  </div>
+  <div class="hud-row">
+    <button class="hud-panel hud-btn" id="obs-pill"><span id="obs-type-label">CRASH [O]</span></button>
+    <button class="hud-panel hud-btn" id="clear-pill" style="flex:0 0 auto;">CLR</button>
+    <button class="hud-panel hud-btn" id="mute-pill" style="flex:0 0 auto;">SFX</button>
+  </div>
 </div>
 
 <div id="hud-alert-banner">READY</div>
 
 <div id="hud-footer">
   <div class="hud-panel" style="pointer-events:auto;">
-    <span><span class="badge-key">CLICK PIN / 1-4</span> 2.5D FOLLOW</span>
-    <span class="stat-sep">|</span>
-    <span><span class="badge-key">CLICK ROAD</span> BREAK / CLEAR</span>
-    <span class="stat-sep">|</span>
-    <span><span class="badge-key">V / ESC / R-CLICK</span> 2D MAP</span>
-    <span class="stat-sep">|</span>
-    <span><span class="badge-key">WHEEL / DRAG</span> ZOOM/PAN</span>
-  </div>
-  <div class="hud-panel">
-    <span>DROP <span class="stat-val">city_map</span> / <span class="stat-amber">sim_trace</span> / <span class="stat-pink">theme</span> .JSON</span>
+    <span><span class="badge-key">CLICK ROAD</span> Break / Fix</span>
+    <span class="stat-sep">•</span>
+    <span><span class="badge-key">1-4</span> 2.5D Follow</span>
+    <span class="stat-sep">•</span>
+    <span><span class="badge-key">C</span> Clear</span>
   </div>
 </div>
 

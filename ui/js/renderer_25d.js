@@ -531,53 +531,129 @@
       }
     }
 
+    function drawPixelBarrier(g, bx, by, flashOn) {
+      // Pixel-art construction barrier with brown posts, yellow/black hazard stripes, and twin red beacons
+      const px = Math.round(bx), py = Math.round(by);
+      // Drop shadow
+      g.fillStyle = "rgba(4, 6, 12, 0.55)";
+      g.fillRect(px - 10, py + 4, 20, 3);
+      // Wooden legs / posts (#261C18 outline, #7C4A21 body, #A46632 highlight)
+      g.fillStyle = "#261C18";
+      g.fillRect(px - 8, py - 5, 4, 11);
+      g.fillRect(px + 4, py - 5, 4, 11);
+      g.fillStyle = "#7C4A21";
+      g.fillRect(px - 7, py - 4, 2, 9);
+      g.fillRect(px + 5, py - 4, 2, 9);
+      g.fillStyle = "#A46632";
+      g.fillRect(px - 7, py - 4, 1, 7);
+      g.fillRect(px + 5, py - 4, 1, 7);
+
+      // Lower crossbeam with diagonal yellow/black stripes
+      g.fillStyle = "#261C18";
+      g.fillRect(px - 6, py + 1, 12, 3);
+      for (let sx = -5; sx < 5; sx += 2) {
+        g.fillStyle = ((sx + 6) % 4 === 0) ? "#F59E0B" : "#1F242D";
+        g.fillRect(px + sx, py + 1, 2, 2);
+      }
+
+      // Main upper hazard beam (yellow/black diagonal stripes + top highlight)
+      g.fillStyle = "#261C18";
+      g.fillRect(px - 10, py - 5, 20, 6);
+      for (let sx = -9; sx < 9; sx += 2) {
+        const isYellow = ((sx + 10) % 4 === 0);
+        g.fillStyle = isYellow ? "#F59E0B" : "#1F242D";
+        g.fillRect(px + sx, py - 4, 2, 4);
+        if (isYellow) {
+          g.fillStyle = "#FDE047";
+          g.fillRect(px + sx, py - 4, 2, 1);
+        }
+      }
+
+      // Twin red beacon lights mounted on top of the posts
+      [-6, 6].forEach((lx, idx) => {
+        const lit = idx === 0 ? flashOn : !flashOn;
+        g.fillStyle = "#261C18";
+        g.fillRect(px + lx - 2, py - 9, 4, 4);
+        g.fillStyle = "#7C4A21";
+        g.fillRect(px + lx - 1, py - 6, 2, 1);
+        g.fillStyle = lit ? "#FF2A55" : "#881337";
+        g.fillRect(px + lx - 1, py - 8, 2, 2);
+        if (lit) {
+          g.fillStyle = "#FFFFFF";
+          g.fillRect(px + lx - 1, py - 8, 1, 1);
+          g.fillStyle = "rgba(255, 42, 85, 0.35)";
+          g.beginPath(); g.arc(px + lx, py - 7, 4.5, 0, Math.PI * 2); g.fill();
+        }
+      });
+    }
+
     function drawObstacle(g, obs, tick) {
       const ox = Math.round(obs.x), oy = Math.round(obs.y);
-      const f = Math.floor(tick / 5) % 4;
       if (obs.type === "crash") {
-        g.fillStyle = "rgba(8, 5, 10, 0.85)";
-        g.beginPath(); g.ellipse(ox, oy, 15, 10, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "#6B2D48"; g.fillRect(ox - 10, oy - 4, 11, 6);
-        g.fillStyle = "#2F5878"; g.fillRect(ox + 1, oy - 2, 10, 6);
-        const cols = ["#FF2E4C", "#FF6B1A", "#FFD166", "#FF9F1C"];
-        g.fillStyle = cols[f]; g.fillRect(ox - 4, oy - 8 - (f % 2), 8, 7);
-        g.fillStyle = "#FFF3B0"; g.fillRect(ox - 2, oy - 6 - (f % 2), 4, 4);
-        const sy1 = oy - 11 - ((tick >> 1) % 12);
-        g.fillStyle = "rgba(65, 74, 96, 0.72)"; g.fillRect(ox - 3 + (f - 1), sy1, 6, 4);
-        g.fillStyle = tick % 14 < 7 ? "rgba(255,46,76,0.35)" : "rgba(0,245,212,0.30)";
-        g.beginPath(); g.arc(ox, oy, 13, 0, Math.PI * 2); g.fill();
-      } else if (obs.type === "flood") {
-        g.fillStyle = "rgba(8, 52, 82, 0.90)";
-        g.beginPath(); g.ellipse(ox, oy, 17, 11, 0, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = "#00F5D4"; g.lineWidth = 1.5; g.stroke();
-        const r1 = 4 + ((tick >> 2) % 11);
-        g.strokeStyle = "rgba(180, 245, 255, 0.85)"; g.lineWidth = 1;
-        g.beginPath(); g.ellipse(ox, oy, r1, r1 * 0.6, 0, 0, Math.PI * 2); g.stroke();
-        const bob = Math.round(Math.sin(tick * 0.14));
-        g.fillStyle = "#FF9F1C"; g.fillRect(ox - 7, oy - 2 + bob, 5, 3);
-      } else if (obs.type === "barricade") {
-        g.fillStyle = "#090B12"; g.fillRect(ox - 14, oy - 5, 28, 10);
-        for (let sx = -13; sx < 13; sx += 4) {
-          g.fillStyle = ((sx + 13) / 4) % 2 === 0 ? "#FFB703" : "#1B2234";
-          g.fillRect(ox + sx, oy - 4, 3, 8);
-        }
-        g.fillStyle = "#FF5400"; g.fillRect(ox - 16, oy + 4, 3, 4); g.fillRect(ox + 13, oy + 4, 3, 4);
-        if (tick % 16 < 9) {
-          g.fillStyle = "#FFF3B0"; g.fillRect(ox - 9, oy - 7, 3, 3); g.fillRect(ox + 7, oy - 7, 3, 3);
+        // Multi-frame animated pixel-art explosion (shockwave ring + ash smoke + fireball core)
+        const f = Math.floor(tick / 6) % 4;
+        const p = 2;
+
+        // Expanding pixel shockwave ring
+        const ringR = 11 + f * 3;
+        g.strokeStyle = f < 2 ? "rgba(250, 204, 21, 0.85)" : "rgba(249, 115, 22, 0.55)";
+        g.lineWidth = f === 0 ? 2.2 : 1.5;
+        g.setLineDash([4, 3]);
+        g.beginPath(); g.arc(ox, oy, ringR, 0, Math.PI * 2); g.stroke();
+        g.setLineDash([]);
+
+        // Dark ash/charcoal smoke clusters around base & top
+        const smokeOffsets = [
+          [-9 - f, 2], [-5, 5 + (f % 2)], [4 + f, 4], [8 + f, -1],
+          [-7 - (f % 2), -6 - f], [5 + (f % 2), -7 - f], [0, 6 + (f % 2)]
+        ];
+        smokeOffsets.forEach(([sx, sy], i) => {
+          g.fillStyle = i % 2 === 0 ? "#2B2625" : "#4A4341";
+          g.fillRect(ox + sx - p, oy + sy - p, p * 2, p * 2);
+          if (f >= 2) {
+            g.fillStyle = "#6E6560";
+            g.fillRect(ox + sx, oy + sy - p, p, p);
+          }
+        });
+
+        // Outer crimson-red fire pixels
+        const redBlocks = [
+          [-7, -3], [5, -3], [-6, 1], [4, 1], [-3, -7], [1, -7], [-2, 3], [2, 3]
+        ];
+        g.fillStyle = "#B91C1C";
+        redBlocks.forEach(([rx, ry]) => {
+          const jx = f % 2 === 0 ? 0 : (rx < 0 ? -1 : 1);
+          g.fillRect(ox + rx + jx, oy + ry - (f === 1 ? 1 : 0), p * 2, p * 2);
+        });
+
+        // Mid orange fireball cluster
+        const orangeBlocks = [
+          [-5, -4], [1, -4], [-4, 0], [0, 0], [-2, -5], [-1, 1]
+        ];
+        g.fillStyle = f % 2 === 0 ? "#F97316" : "#FB923C";
+        orangeBlocks.forEach(([fx, fy]) => {
+          g.fillRect(ox + fx, oy + fy - (f === 1 ? 1 : 0), p * 2, p * 2);
+        });
+
+        // Bright yellow/white hot explosion core
+        const coreSize = f === 0 ? 7 : (f === 1 ? 8 : (f === 2 ? 6 : 5));
+        g.fillStyle = "#FACC15";
+        g.fillRect(ox - Math.floor(coreSize / 2), oy - Math.floor(coreSize / 2) - 1, coreSize, coreSize);
+        g.fillStyle = "#FEF08A";
+        g.fillRect(ox - 2, oy - 3, 4, 4);
+        if (f < 2) {
+          g.fillStyle = "#FFFFFF";
+          g.fillRect(ox - 1, oy - 2, 2, 2);
         }
       } else {
-        g.fillStyle = "#04050A";
-        g.beginPath();
-        g.moveTo(ox - 13, oy - 2); g.lineTo(ox - 6, oy - 9); g.lineTo(ox + 7, oy - 8);
-        g.lineTo(ox + 14, oy + 1); g.lineTo(ox + 6, oy + 9); g.lineTo(ox - 8, oy + 7);
-        g.closePath(); g.fill();
-        g.strokeStyle = "#64748B"; g.lineWidth = 2; g.stroke();
-        g.strokeStyle = "#FF2E4C"; g.lineWidth = 1; g.setLineDash([3, 3]);
-        g.strokeRect(ox - 15, oy - 10, 30, 20); g.setLineDash([]);
-        if (tick % 20 < 8) {
-          g.strokeStyle = "#00F5D4"; g.lineWidth = 1.5;
-          g.beginPath(); g.moveTo(ox - 6, oy - 2); g.lineTo(ox + (f - 2) * 3, oy - 6); g.lineTo(ox + 6, oy + 1); g.stroke();
-        }
+        // Multiple staggered pixel-art construction barriers across the closed road
+        const flashOn = Math.floor(tick / 10) % 2 === 0;
+        const ang = obs.angle || 0;
+        const nx = -Math.sin(ang), ny = Math.cos(ang);
+        const tx = Math.cos(ang), ty = Math.sin(ang);
+        drawPixelBarrier(g, ox - nx * 8 - tx * 5, oy - ny * 8 - ty * 5, flashOn);
+        drawPixelBarrier(g, ox + nx * 8 + tx * 4, oy + ny * 8 + ty * 4, !flashOn);
+        drawPixelBarrier(g, ox, oy + 2, flashOn);
       }
     }
 
@@ -757,29 +833,88 @@
           ctx.fillText(naText, bx + 52, by + 24);
         }
       });
+
+      // Obvious Hospital Drop-off Halo & Floating "+1 DELIVERED" Pill
+      (engine.state.dropoffPopups || []).forEach(pop => {
+        const sp = camObj.worldToScreen(pop.x, pop.y);
+        if (sp.x < -80 || sp.x > VIEW_W + 80 || sp.y < 36 || sp.y > VIEW_H - 18) return;
+        const progress = 1 - pop.ttl / 100;
+        const alpha = Math.max(0, Math.min(1, pop.ttl / 25));
+        const px = Math.round(sp.x);
+        const py = Math.round(sp.y - 36 - progress * 22);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = "#38EF7D";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(Math.round(sp.x), Math.round(sp.y), 14 + progress * 22, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const pw = 148, ph = 18;
+        const bx = px - Math.floor(pw * 0.5);
+        ctx.fillStyle = "rgba(6, 20, 16, 0.95)";
+        ctx.fillRect(bx, py, pw, ph);
+        ctx.strokeStyle = "#38EF7D";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx + 0.5, py + 0.5, pw - 1, ph - 1);
+        ctx.font = "bold 9px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38EF7D";
+        ctx.fillText(pop.text, px, py + 12);
+        ctx.restore();
+      });
+    }
+
+    // Pixel-art SOS pinpoint sprite for active emergency scenes
+    function drawPixelSosPin(px, py, bob, tick) {
+      const x = px - 9;
+      const y = py - 28 + bob;
+      const blink = (tick % 24) < 12;
+      const bg = blink ? "#FF2A55" : "#FF6B1A";
+      // Pixel teardrop/shield silhouette (18x20)
+      ctx.fillStyle = "#080B18";
+      ctx.fillRect(x + 2, y, 14, 14);
+      ctx.fillRect(x, y + 2, 18, 10);
+      ctx.fillRect(x + 4, y + 14, 10, 3);
+      ctx.fillRect(x + 7, y + 17, 4, 3);
+      // Inner fill
+      ctx.fillStyle = bg;
+      ctx.fillRect(x + 3, y + 1, 12, 12);
+      ctx.fillRect(x + 1, y + 3, 16, 8);
+      ctx.fillRect(x + 5, y + 13, 8, 3);
+      ctx.fillRect(x + 8, y + 16, 2, 3);
+      // White pixel '!' / SOS beacon inside pin
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(x + 8, y + 3, 2, 6);
+      ctx.fillRect(x + 8, y + 11, 2, 2);
     }
 
     // Explicit Destination Pins showing WHICH ambulance is going there!
     function drawDestinationPins(camObj, engine) {
       const tick = engine.state.tick;
       engine.state.ambulances.forEach(amb => {
-        if (!amb.destX || !amb.destY || amb.phase === "IDLE") return;
+        if (!amb.destX || !amb.destY || amb.phase === "IDLE" || amb.phase === "DROPOFF") return;
         const sp = camObj.worldToScreen(amb.destX, amb.destY);
         if (sp.x < 16 || sp.x > VIEW_W - 16 || sp.y < 36 || sp.y > VIEW_H - 20) return;
-        const isScene = amb.phase === "TO_SCENE";
-        const col = isScene ? "#FF9F1C" : "#00F5D4";
+        const isScene = amb.phase === "TO_SCENE" || amb.phase === "TRIAGE";
+        const col = isScene ? "#FF2A55" : "#00F5D4";
         const px = Math.round(sp.x), py = Math.round(sp.y);
-        const bob = Math.round(Math.sin(tick * 0.10 + amb.index) * 2);
+        const bob = Math.round(Math.sin(tick * 0.12 + amb.index) * 2.5);
 
         // Pulsing target ring on road/destination
-        const r = 7 + ((tick >> 2) % 8);
+        const r = 8 + ((tick >> 1) % 10);
         ctx.strokeStyle = col;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = isScene ? 1.8 : 1.4;
         ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
 
+        if (isScene) {
+          drawPixelSosPin(px, py, bob, tick);
+        }
+
         // Destination flag pill showing WHICH ambulance is coming here
-        const label = amb.id + " > " + (isScene ? "SCENE" : amb.targetHospitalId);
-        const pw = 82, ph = 16;
+        const label = isScene ? ("SOS! " + amb.id) : (amb.id + " > " + amb.targetHospitalId);
+        const pw = isScene ? 76 : 82, ph = 16;
         const bx = px - Math.floor(pw * 0.5);
         const by = py + 10 + bob;
 
@@ -800,10 +935,8 @@
       const cam = camObj.cam;
       if (cam.p25d > 0.65) return;
       const BADGE_META = {
-        crash:     { txt: "CRASH", col: "#FF2E4C" },
-        flood:     { txt: "FLOOD", col: "#00F5D4" },
-        barricade: { txt: "BLOCK", col: "#FFB703" },
-        collapse:  { txt: "SINK",  col: "#C77DFF" }
+        crash:    { txt: "BLAST",   col: "#FF5A1F" },
+        collapse: { txt: "BLOCKED", col: "#F59E0B" }
       };
       Object.keys(engine.state.obstaclesByEdge).forEach(k => {
         const obs = engine.state.obstaclesByEdge[k];
@@ -977,14 +1110,6 @@
         }
       });
 
-      if (viewLayerMode === "HEATMAP") {
-        map.edges.forEach((e, idx) => {
-          const load = engine.state.obstaclesByEdge[idx] ? 1.0 : Math.min(1, e.bprRatio + (engine.state.queueByEdge[idx] || 0) * 0.25);
-          const col = load > 0.75 ? "rgba(255,46,76,0.55)" : (load > 0.5 ? "rgba(255,159,28,0.45)" : "rgba(0,245,212,0.30)");
-          drawPolyline(ctx, e.points, e.width * 0.7, col);
-        });
-      }
-
       if (hoveredEdgeIdx !== null && map.edges[hoveredEdgeIdx]) {
         const he = map.edges[hoveredEdgeIdx];
         const hasObs = !!engine.state.obstaclesByEdge[hoveredEdgeIdx];
@@ -992,25 +1117,14 @@
       }
 
       // Active Route Polylines
-      if (viewLayerMode !== "ADAPTIVE") {
-        engine.state.ghostTwins.forEach(g => {
-          if (!g.pathEdges || g.pathIdx >= g.pathEdges.length) return;
-          for (let k = g.pathIdx; k < g.pathEdges.length; k++) {
-            const e = map.edges[g.pathEdges[k].edgeIndex];
-            drawPolyline(ctx, e.points, 2.5, "rgba(255, 42, 133, 0.48)", [4, 4]);
-          }
-        });
-      }
-      if (viewLayerMode !== "NAIVE") {
-        engine.state.ambulances.forEach(a => {
-          if (!a.pathEdges || a.pathIdx >= a.pathEdges.length) return;
-          const isFocus = cam.followedAmbId === a.id;
-          for (let k = a.pathIdx; k < a.pathEdges.length; k++) {
-            const e = map.edges[a.pathEdges[k].edgeIndex];
-            drawPolyline(ctx, e.points, isFocus ? 3.5 : 2.2, isFocus ? "rgba(0, 245, 212, 0.90)" : "rgba(0, 245, 212, 0.45)");
-          }
-        });
-      }
+      engine.state.ambulances.forEach(a => {
+        if (!a.pathEdges || a.pathIdx >= a.pathEdges.length) return;
+        const isFocus = cam.followedAmbId === a.id;
+        for (let k = a.pathIdx; k < a.pathEdges.length; k++) {
+          const e = map.edges[a.pathEdges[k].edgeIndex];
+          drawPolyline(ctx, e.points, isFocus ? 3.5 : 2.2, isFocus ? "rgba(0, 245, 212, 0.90)" : "rgba(0, 245, 212, 0.45)");
+        }
+      });
 
       drawTram(ctx, engine.state.tram);
 
@@ -1039,12 +1153,7 @@
         if (c.x < minX || c.x > maxX || c.y < minY || c.y > maxY) return;
         drawList.push({ sortY: c.y + 2, kind: "vehicle", data: c });
       });
-      if (viewLayerMode !== "ADAPTIVE") {
-        engine.state.ghostTwins.forEach(g => drawList.push({ sortY: g.y + 2.5, kind: "vehicle", data: Object.assign({}, g, { isAmbulance: true, isGhost: true }) }));
-      }
-      if (viewLayerMode !== "NAIVE") {
-        engine.state.ambulances.forEach(a => drawList.push({ sortY: a.y + 3, kind: "vehicle", data: Object.assign({}, a, { isAmbulance: true, isGhost: false }) }));
-      }
+      engine.state.ambulances.forEach(a => drawList.push({ sortY: a.y + 3, kind: "vehicle", data: Object.assign({}, a, { isAmbulance: true, isGhost: false }) }));
 
       drawList.sort((a, b) => a.sortY - b.sortY);
       for (let i = 0; i < drawList.length; i++) {
