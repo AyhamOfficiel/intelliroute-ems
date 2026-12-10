@@ -77,7 +77,7 @@
     \end{tabular}};
   \begin{scope}
     \clip (current page.south west) -- (current page.south east) -- ([yshift=9.0cm]current page.south east) -- ([yshift=12.0cm]current page.south west) -- cycle;
-    \node[anchor=south,inner sep=0] at (current page.south) {\IfFileExists{figs/cover_map.png}{\includegraphics[width=\paperwidth]{figs/cover_map.png}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \\texttt{figs/cover_map.png}\\ Add the figure file to build the final illustrated report.}}}};
+    \node[anchor=south,inner sep=0] at (current page.south) {\IfFileExists{figs/cover_map.png}{\includegraphics[width=\paperwidth]{figs/cover_map.png}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \texttt{\detokenize{figs/cover_map.png}}\\ Add the figure file to build the final illustrated report.}}}};
   \end{scope}
   \draw[IRred,line width=2.5pt] ([yshift=12.0cm]current page.south west) -- ([yshift=9.0cm]current page.south east);
   \node[anchor=south,text=white,fill=IRnavy,fill opacity=0.8,text opacity=1,inner sep=5pt,rounded corners=2pt] at ([yshift=1.1cm]current page.south)
@@ -114,7 +114,7 @@ Emergency dispatchers usually minimise the time to reach the scene ($\RTA$) and 
 A standard dispatcher minimises the response time to arrival at the scene and sends the patient to the closest ED over a static free-flow path. Clinical outcome, however, depends on how long it takes until the patient is in an ED \emph{bed}. In our corridor the closest clinics have only two or three acute bays, so sending every patient there creates long offload queues. Driving a few minutes further to a hospital with free bays can lower the time to treatment considerably.
 
 \begin{figure}[H]\centering
-\IfFileExists{figs/fig_rtp.pdf}{\includegraphics[width=0.95\textwidth]{figs/fig_rtp.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \\texttt{figs/fig_rtp.pdf}\\ Add the figure file to build the final illustrated report.}}}
+\IfFileExists{figs/fig_rtp.pdf}{\includegraphics[width=0.95\textwidth]{figs/fig_rtp.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \texttt{\detokenize{figs/fig_rtp.pdf}}\\ Add the figure file to build the final illustrated report.}}}
 \caption{Worked example at $t=0$ for one critical patient at USTHB. The baseline drives 2.5 min to the full nearest ED (H4) and waits 25 min; the adaptive policy drives 7.5 min to H1 and waits 0 min.}\label{fig:rtp}
 \end{figure}
 
@@ -156,7 +156,7 @@ where $s_i\in\{1,2,3\}$ is the triage severity, $\tau_{\text{stab}}$ the on-scen
 The simulator uses a stylised ``tactical sector'' map of 40 nodes and 148 directed links, drawn on a $1280\times720$ px canvas at 5.6 m per pixel (about $7.2\times4.0$ km). Six zones group the nodes; five hospitals and four ambulance stations are attached to nodes (Figure~\ref{fig:map}).
 
 \begin{figure}[H]\centering
-\IfFileExists{figs/fig_map.pdf}{\includegraphics[width=\textwidth]{figs/fig_map.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \\texttt{figs/fig_map.pdf}\\ Add the figure file to build the final illustrated report.}}}
+\IfFileExists{figs/fig_map.pdf}{\includegraphics[width=\textwidth]{figs/fig_map.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \texttt{\detokenize{figs/fig_map.pdf}}\\ Add the figure file to build the final illustrated report.}}}
 \caption{Network of the simulator: zones, hospitals H1--H5, stations S1--S4 and the two collapsible links C1 and C2 used in scenarios S2 and S4.}\label{fig:map}
 \end{figure}
 
@@ -179,7 +179,7 @@ M_{\text{block}}=10^{6}\ \text{s} & \xi_e(t)=2,\\[4pt]
 with $r_e=q_e/C_e$, $\alpha_e=0.15$ ($0.25$ on signalised arterials), $\beta_e=4$ and a siren speed-up $\gamma_{\text{siren}}(r)=1+0.35\,e^{-0.8r^2}$ (Figure~\ref{fig:bpr}). A collapsed link gets a prohibitive weight, so shortest-path search avoids it without changing the graph.
 
 \begin{figure}[H]\centering
-\IfFileExists{figs/fig_bpr.pdf}{\includegraphics[width=0.62\textwidth]{figs/fig_bpr.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \\texttt{figs/fig_bpr.pdf}\\ Add the figure file to build the final illustrated report.}}}
+\IfFileExists{figs/fig_bpr.pdf}{\includegraphics[width=0.62\textwidth]{figs/fig_bpr.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \texttt{\detokenize{figs/fig_bpr.pdf}}\\ Add the figure file to build the final illustrated report.}}}
 \caption{Relative traversal time $w_e/t_{0,e}$ against the volume/capacity ratio, including the siren speed-up.}\label{fig:bpr}
 \end{figure}
 
@@ -234,7 +234,7 @@ with the parameters of Table~\ref{tab:surv}, taken from the project specificatio
 \end{table}
 
 \begin{figure}[H]\centering
-\IfFileExists{figs/fig_survival.pdf}{\includegraphics[width=0.62\textwidth]{figs/fig_survival.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \\texttt{figs/fig_survival.pdf}\\ Add the figure file to build the final illustrated report.}}}
+\IfFileExists{figs/fig_survival.pdf}{\includegraphics[width=0.62\textwidth]{figs/fig_survival.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \texttt{\detokenize{figs/fig_survival.pdf}}\\ Add the figure file to build the final illustrated report.}}}
 \caption{Logistic survival curve for severity 3 with the two strategies of the worked example.}\label{fig:surv}
 \end{figure}
 
@@ -344,7 +344,7 @@ S4 & Combined stress: queues and collapses & 18 & 9 & 2 (ticks 40, 60) & 0.90\\
 \end{table}
 
 \begin{figure}[H]\centering
-\IfFileExists{figs/fig_incidents.pdf}{\includegraphics[width=\textwidth]{figs/fig_incidents.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \\texttt{figs/fig_incidents.pdf}\\ Add the figure file to build the final illustrated report.}}}
+\IfFileExists{figs/fig_incidents.pdf}{\includegraphics[width=\textwidth]{figs/fig_incidents.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \texttt{\detokenize{figs/fig_incidents.pdf}}\\ Add the figure file to build the final illustrated report.}}}
 \caption{Incident locations in S3 and S4, coloured by severity. S4 also collapses links C1 and C2 (orange).}\label{fig:inc}
 \end{figure}
 
@@ -371,7 +371,7 @@ Run \texttt{python scripts/generate\_scorecard.py --latex absolute\_kpis.tex} on
 \end{warnbox}}
 
 \begin{figure}[H]\centering
-\IfFileExists{figs/fig_scorecard.pdf}{\includegraphics[width=\textwidth]{figs/fig_scorecard.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \\texttt{figs/fig_scorecard.pdf}\\ Add the figure file to build the final illustrated report.}}}
+\IfFileExists{figs/fig_scorecard.pdf}{\includegraphics[width=\textwidth]{figs/fig_scorecard.pdf}}{\fbox{\parbox[c][3cm][c]{0.82\textwidth}{\centering Figure asset missing: \texttt{\detokenize{figs/fig_scorecard.pdf}}\\ Add the figure file to build the final illustrated report.}}}
 \caption{Scorecard of Table~\ref{tab:score}.}\label{fig:score}
 \end{figure}
 
