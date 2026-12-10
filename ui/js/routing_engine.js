@@ -767,22 +767,30 @@
         return;
       }
 
-      if (state.tick % 140 === 0) {
+      const scId = state.activeScenarioId || "S1";
+      const isSurge = scId === "S3" || scId === "S4";
+      const dischargeTicks = scId === "S4" ? 420 : (scId === "S3" ? 360 : (scId === "S2" ? 210 : 180));
+      if (state.tick % dischargeTicks === 0) {
         Object.keys(hospitalLoads).forEach(hid => {
-          if (hospitalLoads[hid].physicalOccupied > 0) hospitalLoads[hid].physicalOccupied--;
-          if (hospitalLoads[hid].naiveOccupied > 0) hospitalLoads[hid].naiveOccupied--;
+          const minFloor = (isSurge && (hid === "H3" || hid === "H4" || hid === "H5"))
+            ? Math.max(0, (hospitalById[hid] ? hospitalById[hid].totalBays : 1) - 1)
+            : 0;
+          if (hospitalLoads[hid].physicalOccupied > minFloor) hospitalLoads[hid].physicalOccupied--;
+          if (hospitalLoads[hid].naiveOccupied > minFloor) hospitalLoads[hid].naiveOccupied--;
         });
       }
-      if ((state.activeScenarioId === "S3" || state.activeScenarioId === "S4") && state.tick % 300 === 0) {
-        ["H3", "H4"].forEach(hid => {
+      const walkInTicks = scId === "S4" ? 220 : (scId === "S3" ? 260 : 0);
+      if (walkInTicks > 0 && state.tick % walkInTicks === 0) {
+        ["H3", "H4", "H5"].forEach(hid => {
           const h = hospitalById[hid];
           const hl = hospitalLoads[hid];
           if (h && hl && hl.physicalOccupied < h.totalBays) hl.physicalOccupied++;
         });
       }
-      if (state.tick % 360 === 0) {
+      const spawnTicks = scId === "S4" ? 120 : (scId === "S3" ? 150 : (scId === "S2" ? 240 : 360));
+      if (state.tick % spawnTicks === 0) {
         const activeCount = state.incidents.filter(inc => inc.active).length;
-        const targetFloor = state.activeScenarioId === "S1" ? 3 : 5;
+        const targetFloor = scId === "S4" ? 7 : (scId === "S3" ? 6 : (scId === "S2" ? 5 : 3));
         if (activeCount < targetFloor && incidentPool.length > 0) {
           const spec = incidentPool[(state.nextIncidentId * 5 + state.tick) % incidentPool.length];
           const node = map.nodeById[spec.nodeId];
@@ -791,7 +799,7 @@
               id: "INC-" + (state.nextIncidentId++),
               nodeId: spec.nodeId,
               label: spec.label,
-              severity: (state.activeScenarioId === "S3" || state.activeScenarioId === "S4") ? 3 : spec.severity,
+              severity: isSurge ? 3 : spec.severity,
               x: node.x,
               y: node.y,
               spawnSec: state.simSeconds,
@@ -951,7 +959,8 @@
         const stepEdge = unit.pathEdges[unit.pathIdx];
         const edge = map.edges[stepEdge.edgeIndex];
         const prevProg = unit.edgeProgress;
-        const stepPx = unit.speed * 60 * scaledDt;
+        const trafficSlowdown = 1 / (1 + Math.max(0, (state.trafficScale || 1.0) - 1.0) * 0.35);
+        const stepPx = unit.speed * trafficSlowdown * 60 * scaledDt;
         const nextProg = prevProg + stepPx / Math.max(20, edge.lengthPx);
 
         if (isGhost && state.obstaclesByEdge[stepEdge.edgeIndex] && prevProg < 0.5 && nextProg >= 0.45) {
