@@ -21,8 +21,7 @@ jobs:
       - name: Run full invariant gate
         run: python scripts/verify_goldfish_gate.py
       - name: Generate absolute KPI table
-        working-directory: docs/report
-        run: python ../../scripts/generate_scorecard.py --latex absolute_kpis.tex
+        run: python scripts/generate_scorecard.py --latex docs/report/absolute_kpis.tex
       - name: Install LaTeX
         run: |
           sudo apt-get update
