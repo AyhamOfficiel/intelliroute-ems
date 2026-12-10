@@ -73,13 +73,20 @@ def main(argv: list[str] | None = None) -> int:
             return res.returncode
 
     port = find_open_port(args.host, args.port)
-    url = f"http://{args.host}:{port}/ui/"
+    entry_path = (
+        "/docs/intelliroute_deep_dive_diagram.html"
+        if (ROOT_DIR / "docs" / "intelliroute_deep_dive_diagram.html").is_file()
+        else "/ui/"
+    )
+    url = f"http://{args.host}:{port}{entry_path}"
+    ui_url = f"http://{args.host}:{port}/ui/"
 
     print("========================================")
     print("  IntelliRoute EMS — Tactical Dispatch  ")
     print("========================================")
     print(f"  Root   : {ROOT_DIR}")
     print(f"  URL    : {url}")
+    print(f"  UI URL : {ui_url}")
     print("  Stop   : Press Ctrl+C")
     print("========================================")
 
