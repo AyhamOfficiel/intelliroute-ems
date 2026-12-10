@@ -29,6 +29,22 @@
     const sCtx = staticCanvas.getContext("2d", { alpha: false });
     sCtx.imageSmoothingEnabled = false;
 
+    const static2DCityCanvas = document.createElement("canvas");
+    static2DCityCanvas.width = map.worldW;
+    static2DCityCanvas.height = map.worldH;
+    const s2dCtx = static2DCityCanvas.getContext("2d", { alpha: false });
+    s2dCtx.imageSmoothingEnabled = false;
+
+    const vignetteCanvas = document.createElement("canvas");
+    vignetteCanvas.width = VIEW_W;
+    vignetteCanvas.height = VIEW_H;
+    const vCtx = vignetteCanvas.getContext("2d");
+    const vigGrad = vCtx.createRadialGradient(VIEW_W * 0.5, VIEW_H * 0.5, VIEW_H * 0.40, VIEW_W * 0.5, VIEW_H * 0.5, VIEW_W * 0.66);
+    vigGrad.addColorStop(0, "rgba(0,0,0,0)");
+    vigGrad.addColorStop(1, "rgba(5, 7, 18, 0.42)");
+    vCtx.fillStyle = vigGrad;
+    vCtx.fillRect(0, 0, VIEW_W, VIEW_H);
+
     const rainDrops = [];
     for (let i = 0; i < 180; i++) {
       const fg = i % 3 === 0;
@@ -181,6 +197,26 @@
           sCtx.quadraticCurveTo((cb.x1 + cb.x2) * 0.5, (cb.y1 + cb.y2) * 0.5 + 3, cb.x2, cb.y2);
           sCtx.stroke();
         });
+      }
+
+      // Bake flat 2D overview city layer (puddles + buildings + stations + props at p25d=0)
+      s2dCtx.drawImage(staticCanvas, 0, 0);
+      assets.puddles.forEach(pd => {
+        s2dCtx.fillStyle = "rgba(10, 20, 38, 0.72)";
+        s2dCtx.beginPath();
+        s2dCtx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, Math.PI * 2);
+        s2dCtx.fill();
+      });
+      const flatList = [];
+      assets.buildings.forEach(b => flatList.push({ sortY: b.y + b.d, kind: "building", data: b }));
+      map.stations.forEach(s => flatList.push({ sortY: s.y + 8, kind: "station", data: s }));
+      assets.props.forEach(p => flatList.push({ sortY: p.y + 1, kind: "prop", data: p }));
+      flatList.sort((a, b) => a.sortY - b.sortY);
+      for (let i = 0; i < flatList.length; i++) {
+        const item = flatList[i];
+        if (item.kind === "building") drawCyberBuilding(s2dCtx, item.data, 0, 0, T);
+        else if (item.kind === "station") drawStation(s2dCtx, item.data, 0, T);
+        else if (item.kind === "prop") drawProp(s2dCtx, item.data, 0, 0);
       }
     }
 
@@ -1085,7 +1121,8 @@
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-cam.x, -cam.y);
 
-      ctx.drawImage(staticCanvas, 0, 0);
+      const isFlatOverview = cam.p25d <= 0.02;
+      ctx.drawImage(isFlatOverview ? static2DCityCanvas : staticCanvas, 0, 0);
 
       if (map.riverPoints) {
         for (let i = 1; i < map.riverPoints.length; i++) {
@@ -1096,19 +1133,28 @@
         }
       }
 
-      assets.puddles.forEach(pd => {
-        ctx.fillStyle = "rgba(10, 20, 38, 0.72)";
-        ctx.beginPath(); ctx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, Math.PI * 2); ctx.fill();
-        const ph = (tick + pd.phase) % 45;
-        if (ph < 22) {
-          ctx.fillStyle = pd.glowColor; ctx.globalAlpha = 0.26;
-          ctx.fillRect(pd.x - 2, pd.y, 4, 1); ctx.globalAlpha = 1.0;
+      const halfW = (VIEW_W * 0.5) / cam.zoom + 80;
+      const halfH = (VIEW_H * 0.5) / cam.zoom + 80;
+      const minX = cam.x - halfW, maxX = cam.x + halfW;
+      const minY = cam.y - halfH, maxY = cam.y + halfH;
+
+      if (!isFlatOverview) {
+        for (let i = 0; i < assets.puddles.length; i++) {
+          const pd = assets.puddles[i];
+          if (pd.x < minX || pd.x > maxX || pd.y < minY || pd.y > maxY) continue;
+          ctx.fillStyle = "rgba(10, 20, 38, 0.72)";
+          ctx.beginPath(); ctx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, Math.PI * 2); ctx.fill();
+          const ph = (tick + pd.phase) % 45;
+          if (ph < 22) {
+            ctx.fillStyle = pd.glowColor; ctx.globalAlpha = 0.26;
+            ctx.fillRect(pd.x - 2, pd.y, 4, 1); ctx.globalAlpha = 1.0;
+          }
+          if (ph < 9 && cam.p25d > 0.4) {
+            ctx.strokeStyle = "rgba(160, 220, 255, 0.35)"; ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.ellipse(pd.x, pd.y, 1 + ph * 0.4, 0.7 + ph * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
+          }
         }
-        if (ph < 9 && cam.p25d > 0.4) {
-          ctx.strokeStyle = "rgba(160, 220, 255, 0.35)"; ctx.lineWidth = 0.8;
-          ctx.beginPath(); ctx.ellipse(pd.x, pd.y, 1 + ph * 0.4, 0.7 + ph * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
-        }
-      });
+      }
 
       if (hoveredEdgeIdx !== null && map.edges[hoveredEdgeIdx]) {
         const he = map.edges[hoveredEdgeIdx];
@@ -1129,22 +1175,19 @@
       drawTram(ctx, engine.state.tram);
 
       // Frustum-culled Painter's Y-Sorted Entities
-      const halfW = (VIEW_W * 0.5) / cam.zoom + 80;
-      const halfH = (VIEW_H * 0.5) / cam.zoom + 80;
-      const minX = cam.x - halfW, maxX = cam.x + halfW;
-      const minY = cam.y - halfH, maxY = cam.y + halfH;
-
       const drawList = [];
-      assets.buildings.forEach(b => {
-        if (b.x + b.w < minX || b.x > maxX || b.y + b.d < minY || b.y - b.h > maxY) return;
-        drawList.push({ sortY: b.y + b.d, kind: "building", data: b });
-      });
+      if (!isFlatOverview) {
+        assets.buildings.forEach(b => {
+          if (b.x + b.w < minX || b.x > maxX || b.y + b.d < minY || b.y - b.h > maxY) return;
+          drawList.push({ sortY: b.y + b.d, kind: "building", data: b });
+        });
+        map.stations.forEach(s => drawList.push({ sortY: s.y + 8, kind: "station", data: s }));
+        assets.props.forEach(p => {
+          if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) return;
+          drawList.push({ sortY: p.y + 1, kind: "prop", data: p });
+        });
+      }
       map.hospitals.forEach(h => drawList.push({ sortY: h.y + h.d * 0.5 + 2, kind: "hospital", data: h }));
-      map.stations.forEach(s => drawList.push({ sortY: s.y + 8, kind: "station", data: s }));
-      assets.props.forEach(p => {
-        if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) return;
-        drawList.push({ sortY: p.y + 1, kind: "prop", data: p });
-      });
       Object.keys(engine.state.obstaclesByEdge).forEach(k => {
         const obs = engine.state.obstaclesByEdge[k];
         drawList.push({ sortY: obs.y + 4, kind: "obstacle", data: obs });
@@ -1153,7 +1196,12 @@
         if (c.x < minX || c.x > maxX || c.y < minY || c.y > maxY) return;
         drawList.push({ sortY: c.y + 2, kind: "vehicle", data: c });
       });
-      engine.state.ambulances.forEach(a => drawList.push({ sortY: a.y + 3, kind: "vehicle", data: Object.assign({}, a, { isAmbulance: true, isGhost: false }) }));
+      for (let i = 0; i < engine.state.ambulances.length; i++) {
+        const a = engine.state.ambulances[i];
+        a.isAmbulance = true;
+        a.isGhost = false;
+        drawList.push({ sortY: a.y + 3, kind: "vehicle", data: a });
+      }
 
       drawList.sort((a, b) => a.sortY - b.sortY);
       for (let i = 0; i < drawList.length; i++) {
@@ -1188,12 +1236,8 @@
       }
       ctx.restore();
 
-      // Subtle Edge Vignette
-      const vig = ctx.createRadialGradient(VIEW_W * 0.5, VIEW_H * 0.5, VIEW_H * 0.40, VIEW_W * 0.5, VIEW_H * 0.5, VIEW_W * 0.66);
-      vig.addColorStop(0, "rgba(0,0,0,0)");
-      vig.addColorStop(1, "rgba(5, 7, 18, 0.42)");
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      // Subtle Edge Vignette (pre-baked offscreen)
+      ctx.drawImage(vignetteCanvas, 0, 0);
 
       // Crisp Screen-Space Tactical Overlays (Obstacle Badges -> Destination Pins -> Hospital Numbers -> Ambulance Pins -> Minimap)
       drawObstacleScreenBadges(camObj, engine);
