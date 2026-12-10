@@ -1,0 +1,63 @@
+\subsection*{S1 Uncongested baseline}
+\small Background $v/c=0.4$; link collapses: none.\par\smallskip
+\begin{longtable}{@{}llccc@{}}\toprule ID & Node & Severity & Spawn tick & Stabilisation (ticks)\\\midrule\endhead
+INC-101 & W02 & 1 & 5 & 2\\
+INC-102 & E03 & 2 & 10 & 3\\
+INC-103 & C04 & 3 & 25 & 4\\
+INC-104 & C06 & 2 & 38 & 3\\
+INC-105 & F06 & 1 & 50 & 2\\
+INC-106 & R4 & 3 & 62 & 4\\
+INC-107 & W05 & 2 & 75 & 3\\
+INC-108 & F10 & 1 & 88 & 2\\
+INC-109 & E01 & 3 & 100 & 4\\
+INC-110 & C02 & 2 & 115 & 3\\
+INC-111 & F08 & 1 & 130 & 2\\
+INC-112 & F09 & 3 & 150 & 4\\
+\bottomrule\end{longtable}
+\subsection*{S2 Chokepoint link collapse}
+\small Background $v/c=0.8$; link collapses: R3$\to$E05 / E05$\to$R3 (tick 30--200); R1$\to$C02 / C02$\to$R1 (tick 55--200).\par\smallskip
+\begin{longtable}{@{}llccc@{}}\toprule ID & Node & Severity & Spawn tick & Stabilisation (ticks)\\\midrule\endhead
+INC-201 & E05 & 3 & 35 & 4\\
+INC-202 & C02 & 2 & 40 & 3\\
+INC-203 & E06 & 3 & 55 & 4\\
+INC-204 & W03 & 1 & 70 & 2\\
+INC-205 & C04 & 2 & 90 & 3\\
+INC-206 & F07 & 3 & 115 & 4\\
+INC-207 & C02 & 3 & 29 & 4\\
+INC-208 & R2 & 3 & 32 & 4\\
+INC-209 & C01 & 2 & 58 & 3\\
+\bottomrule\end{longtable}
+\subsection*{S3 Local ED overcrowding surge}
+\small Background $v/c=0.6$; link collapses: none.\par\smallskip
+\begin{longtable}{@{}llccc@{}}\toprule ID & Node & Severity & Spawn tick & Stabilisation (ticks)\\\midrule\endhead
+INC-301 & R4 & 3 & 20 & 4\\
+INC-302 & E05 & 2 & 25 & 3\\
+INC-303 & E06 & 3 & 32 & 4\\
+INC-304 & E07 & 1 & 38 & 2\\
+INC-305 & C05 & 3 & 45 & 4\\
+INC-306 & C06 & 2 & 52 & 3\\
+INC-307 & C07 & 3 & 58 & 4\\
+INC-308 & C08 & 2 & 65 & 3\\
+\bottomrule\end{longtable}
+\subsection*{S4 Compound regional saturation}
+\small Background $v/c=0.9$; link collapses: R3$\to$E05 / E05$\to$R3 (tick 40--200); R1$\to$C02 / C02$\to$R1 (tick 60--200).\par\smallskip
+\begin{longtable}{@{}llccc@{}}\toprule ID & Node & Severity & Spawn tick & Stabilisation (ticks)\\\midrule\endhead
+INC-401 & W01 & 3 & 5 & 4\\
+INC-402 & W03 & 2 & 10 & 3\\
+INC-403 & W06 & 3 & 15 & 4\\
+INC-404 & C01 & 2 & 20 & 3\\
+INC-405 & C03 & 3 & 25 & 4\\
+INC-406 & C05 & 2 & 30 & 3\\
+INC-407 & C07 & 3 & 35 & 4\\
+INC-408 & E02 & 1 & 40 & 2\\
+INC-409 & E04 & 3 & 45 & 4\\
+INC-410 & E06 & 2 & 50 & 3\\
+INC-411 & F01 & 3 & 55 & 4\\
+INC-412 & F03 & 2 & 60 & 3\\
+INC-413 & F05 & 3 & 65 & 4\\
+INC-414 & F07 & 1 & 70 & 2\\
+INC-415 & F09 & 3 & 75 & 4\\
+INC-416 & F11 & 2 & 80 & 3\\
+INC-417 & R2 & 3 & 85 & 4\\
+INC-418 & R5 & 2 & 90 & 3\\
+\bottomrule\end{longtable}
