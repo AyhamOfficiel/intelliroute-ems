@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IntelliRoute EMS — Micro-Logic, Work Split &amp; System Guide</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23bf4520'/></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --color-paper:       #f5f5f5;
+      --color-paper-2:     #ececec;
+      --color-ink:         #2d3142;
+      --color-muted:       #4f5d75;
+      --color-soft:        #5a6580;
+      --color-rule:        rgba(45,49,66,0.12);
+      --color-rule-solid:  rgba(79,93,117,0.28);
+      --color-accent:      #bf4520;
+      --color-accent-tint: rgba(191,69,32,0.08);
+      --color-link:        #2e5aa8;
+      --font-sans:   'Geist', system-ui, sans-serif;
+      --font-serif:  'Instrument Serif', 'Times New Roman', serif;
+      --font-mono:   'Geist Mono', ui-monospace, Menlo, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      min-height: 100vh;
+      padding: 2.25rem 2rem 3.5rem;
+      color: var(--color-ink);
+      line-height: 1.55;
+    }
+
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding-bottom: 1rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .nav-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      color: var(--color-ink);
+      background: var(--color-paper-2);
+      border: 1px solid var(--color-rule-solid);
+      border-radius: 6px;
+      padding: 0.35rem 0.7rem;
+    }
+
+    .nav-pill.active {
+      background: var(--color-accent-tint);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .header { margin-bottom: 1.75rem; }
+
+    .header-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.45rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.9rem, 3vw + 0.9rem, 2.65rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+      color: var(--color-ink);
+      margin-bottom: 0.55rem;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: 1.65rem;
+      font-weight: 400;
+      letter-spacing: -0.015em;
+      color: var(--color-ink);
+      margin-bottom: 0.35rem;
+    }
+
+    .subtitle {
+      font-size: 0.98rem;
+      color: var(--color-muted);
+      max-width: 74ch;
+    }
+
+    .section {
+      margin-top: 2.5rem;
+      padding-top: 1.75rem;
+      border-top: 1px solid var(--color-rule);
+    }
+
+    .section-head { margin-bottom: 1.1rem; }
+
+    .diagram-container {
+      background: transparent;
+      overflow-x: auto;
+      margin: 1rem 0 0.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+
+    @media print {
+      body { padding: 1rem; }
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+      .nav-links { display: none; }
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--color-rule);
+      border-radius: 8px;
+      padding: 1.05rem 1.15rem;
+    }
+
+    .card.accent {
+      border-left: 3px solid var(--color-accent);
+      background: #fffdfb;
+    }
+
+    .card.link {
+      border-left: 3px solid var(--color-link);
+    }
+
+    .card-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .card-eyebrow.accent { color: var(--color-accent); }
+    .card-eyebrow.link { color: var(--color-link); }
+
+    .card-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--color-ink);
+      margin-bottom: 0.4rem;
+    }
+
+    .card p, .card li {
+      font-size: 0.86rem;
+      color: var(--color-muted);
+    }
+
+    .card ul {
+      padding-left: 1.1rem;
+      margin-top: 0.35rem;
+    }
+
+    .card li + li { margin-top: 0.3rem; }
+
+    .mono-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      background: var(--color-paper-2);
+      color: var(--color-ink);
+      padding: 0.14rem 0.42rem;
+      border-radius: 4px;
+      border: 1px solid var(--color-rule);
+    }
+
+    table.stack-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.9rem;
+      background: #ffffff;
+      border: 1px solid var(--color-rule);
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 0.84rem;
+    }
+
+    .stack-table th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      background: var(--color-paper-2);
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .stack-table td {
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--color-rule);
+      vertical-align: top;
+      color: var(--color-muted);
+    }
+
+    .stack-table tr:last-child td { border-bottom: none; }
+    .stack-table td:first-child {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--color-ink);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .stack-table td strong { color: var(--color-ink); font-weight: 600; }
+
+    /* SVG typography classes */
+    .svg-zone-label {
+      font-family: 'Geist Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      fill: #4f5d75;
+    }
+    .svg-node-title {
+      font-family: 'Geist', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      fill: #2d3142;
+    }
+    .svg-node-sub {
+      font-family: 'Geist', sans-serif;
+      font-size: 9.5px;
+      font-weight: 400;
+      fill: #4f5d75;
+    }
+    .svg-node-mono {
+      font-family: 'Geist Mono', monospace;
+      font-size: 8.5px;
+      font-weight: 500;
+      fill: #5a6580;
+    }
+    .svg-edge-label {
+      font-family: 'Geist Mono', monospace;
+      font-size: 8.5px;
+      font-weight: 500;
+      fill: #4f5d75;
+    }
+    .svg-callout {
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+      font-size: 13px;
+      fill: #4f5d75;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="topbar">
+    <div class="header-eyebrow" style="margin-bottom:0;">ORSC USTHB · Bab Ezzouar – El Harrach EMS Optimization</div>
+    <div class="nav-links">
+      <a class="nav-pill" href="intelliroute_architecture_diagram.html">1. Holistic Architecture</a>
+      <a class="nav-pill active" href="intelliroute_deep_dive_diagram.html">2. Micro-Logic, Work Split &amp; Stack</a>
+      <a class="nav-pill" href="../ui/index.html">Live 2.5D Simulator</a>
+    </div>
+  </div>
+
+  <header class="header">
+    <div class="header-eyebrow">System Guide · Plain-English + Technical Reference</div>
+    <h1>How IntelliRoute EMS Works From Start to Finish</h1>
+    <p class="subtitle">
+      Designed for anyone seeing the system for the first time: what problem it solves, what happens step-by-step during a single emergency call, how the work is divided across three independent tracks, and what each file and tool does.
+    </p>
+  </header>
+
+  <!-- 1. PLAIN-ENGLISH OVERVIEW -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-eyebrow">01 · Why Traditional Dispatch Fails</div>
+      <div class="card-title">Closest hospital ≠ fastest treatment</div>
+      <p>
+        Standard dispatch only looks at distance: <em>"Send the closest ambulance to the closest clinic."</em>
+        During a surge in Bab Ezzouar, multiple ambulances rush to the same small 2-bed clinic (SORECAL).
+        Patients end up waiting <strong>25+ minutes in the hallway</strong> while an 8-bed trauma center 5 minutes away has empty beds.
+      </p>
+    </div>
+    <div class="card accent">
+      <div class="card-eyebrow accent">02 · What IntelliRoute Does Instead</div>
+      <div class="card-title">Holds a bed + dodges roadblocks</div>
+      <p>
+        <strong>1. Virtual Bed Hold (Shadow Bed):</strong> The moment an ambulance is sent, IntelliRoute holds a bed at the destination ER so two ambulances never fight for the last spot.<br>
+        <strong>2. Live Detours:</strong> Every 30 seconds it checks traffic and road closures, rerouting mid-trip before an ambulance hits a blocked bridge.
+      </p>
+    </div>
+    <div class="card link">
+      <div class="card-eyebrow link">03 · How We Measure Improvement</div>
+      <div class="card-title">Fair side-by-side comparison</div>
+      <p>
+        Our simulator runs the <strong>Old Way (Baseline)</strong> and the <strong>Smart Way (Adaptive)</strong> on the exact same crisis timeline—same emergency calls, same traffic, same collapsed bridges—and compares total time to treatment, ER crowding, and survival odds.
+      </p>
+    </div>
+  </div>
+
+  <!-- 2. SVG 1: MICRO-LOGIC DIAGRAM -->
+  <section class="section">
+    <div class="section-head">
+      <div class="header-eyebrow">Diagram A · Micro-Logic (What Happens Every 30 Seconds)</div>
+      <h2>Step-by-Step Decision Loop vs. The Old-Way Trap</h2>
+      <p class="subtitle">
+        Top row: the 6 decisions IntelliRoute makes for every call. Bottom row: why a traditional nearest-first system gets stuck in traffic and crowded ER hallways on the exact same call.
+      </p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 455" width="1000" height="455" role="img" aria-labelledby="micro-logic-title micro-logic-desc">
+        <title id="micro-logic-title">IntelliRoute EMS Micro-Logic Decision Loop</title>
+        <desc id="micro-logic-desc">Compares the 6-step Smart Adaptive decision loop executed every 30-second tick against the 3-step Old-Way Baseline trap on the same emergency call.</desc>
+        <defs>
+          <marker id="arr-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4f5d75"/>
+          </marker>
+          <marker id="arr-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#bf4520"/>
+          </marker>
+          <marker id="arr-link" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <!-- Zone 1: Adaptive OR Loop -->
+        <rect x="20" y="18" width="960" height="205" rx="10" fill="#ffffff" stroke="rgba(45,49,66,0.14)" stroke-width="1"/>
+        <text x="38" y="42" class="svg-zone-label">SMART DISPATCH LOOP · RUNS EVERY 30 SECONDS (MINIMIZES TOTAL WAIT UNTIL BED TREATMENT)</text>
+        <text x="962" y="42" text-anchor="end" class="svg-callout">Holds ER beds early + detours around closures</text>
+
+        <!-- Zone 2: Naive Trap -->
+        <rect x="20" y="248" width="960" height="150" rx="10" fill="#ececec" stroke="rgba(45,49,66,0.14)" stroke-width="1"/>
+        <text x="38" y="272" class="svg-zone-label">OLD-WAY BASELINE TRAP · SAME EMERGENCY CALL, BLIND TO TRAFFIC &amp; FULL HOSPITALS</text>
+
+        <!-- CONNECTORS (drawn BEFORE nodes) -->
+        <path d="M 164 128 L 192 128" fill="none" stroke="#4f5d75" stroke-width="1.6" marker-end="url(#arr-muted)"/>
+        <path d="M 322 128 L 350 128" fill="none" stroke="#4f5d75" stroke-width="1.6" marker-end="url(#arr-muted)"/>
+        <path d="M 480 128 L 508 128" fill="none" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arr-accent)"/>
+        <path d="M 638 128 L 666 128" fill="none" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arr-accent)"/>
+        <path d="M 796 128 L 824 128" fill="none" stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#arr-link)"/>
+
+        <path d="M 99 180 L 99 322 Q 99 330 107 330 L 188 330" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-muted)"/>
+        <rect x="64" y="218" width="70" height="16" rx="3" fill="#f5f5f5"/>
+        <text x="99" y="229" text-anchor="middle" class="svg-edge-label">same call</text>
+
+        <path d="M 372 330 L 444 330" fill="none" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr-muted)"/>
+        <path d="M 628 330 L 700 330" fill="none" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr-muted)"/>
+
+        <!-- NODES (9 total) -->
+        <g>
+          <rect x="34" y="76" width="130" height="104" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="46" y="96" class="svg-node-mono">STEP 01</text>
+          <text x="46" y="116" class="svg-node-title">Emergency Call</text>
+          <text x="46" y="134" class="svg-node-sub">Logs location &amp;</text>
+          <text x="46" y="148" class="svg-node-sub">urgency (1 mild–3 crit)</text>
+          <text x="46" y="168" class="svg-node-mono">Priority weight: s²</text>
+        </g>
+
+        <g>
+          <rect x="192" y="76" width="130" height="104" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="204" y="96" class="svg-node-mono">STEP 02</text>
+          <text x="204" y="116" class="svg-node-title">Check Road Speed</text>
+          <text x="204" y="134" class="svg-node-sub">Adds traffic delays</text>
+          <text x="204" y="148" class="svg-node-sub">&amp; blocks closed roads</text>
+          <text x="204" y="168" class="svg-node-mono">BPR traffic curve</text>
+        </g>
+
+        <g>
+          <rect x="350" y="76" width="130" height="104" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="362" y="96" class="svg-node-mono">STEP 03</text>
+          <text x="362" y="116" class="svg-node-title">Find Fastest Path</text>
+          <text x="362" y="134" class="svg-node-sub">Picks quickest open</text>
+          <text x="362" y="148" class="svg-node-sub">route in real time</text>
+          <text x="362" y="168" class="svg-node-mono">A* search (&lt;0.15ms)</text>
+        </g>
+
+        <g>
+          <rect x="508" y="76" width="130" height="104" rx="7" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.8"/>
+          <text x="520" y="96" class="svg-node-mono" style="fill:#bf4520;">STEP 04 · KEY</text>
+          <text x="520" y="116" class="svg-node-title">Hold Virtual Bed</text>
+          <text x="520" y="134" class="svg-node-sub">Counts busy beds +</text>
+          <text x="520" y="148" class="svg-node-sub">incoming ambulances</text>
+          <text x="520" y="168" class="svg-node-mono" style="fill:#bf4520;">Shadow Bed lock</text>
+        </g>
+
+        <g>
+          <rect x="666" y="76" width="130" height="104" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="678" y="96" class="svg-node-mono">STEP 05</text>
+          <text x="678" y="116" class="svg-node-title">Best Team Match</text>
+          <text x="678" y="134" class="svg-node-sub">Pairs all crews, calls</text>
+          <text x="678" y="148" class="svg-node-sub">&amp; open ERs at once</text>
+          <text x="678" y="168" class="svg-node-mono">LAPJV (0.0015ms)</text>
+        </g>
+
+        <g>
+          <rect x="824" y="76" width="130" height="104" rx="7" fill="#f5f5f5" stroke="#2e5aa8" stroke-width="1.5"/>
+          <text x="836" y="96" class="svg-node-mono" style="fill:#2e5aa8;">STEP 06</text>
+          <text x="836" y="116" class="svg-node-title">Watch &amp; Detour</text>
+          <text x="836" y="134" class="svg-node-sub">Reroutes mid-trip if</text>
+          <text x="836" y="148" class="svg-node-sub">a bridge closes ahead</text>
+          <text x="836" y="168" class="svg-node-mono" style="fill:#2e5aa8;">0 roadblock hits</text>
+        </g>
+
+        <g>
+          <rect x="192" y="290" width="180" height="80" rx="7" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="206" y="311" class="svg-node-mono">OLD WAY 01</text>
+          <text x="206" y="330" class="svg-node-title">Assumes Empty Roads</text>
+          <text x="206" y="348" class="svg-node-sub">Plans once using free-flow speeds</text>
+        </g>
+
+        <g>
+          <rect x="448" y="290" width="180" height="80" rx="7" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="462" y="311" class="svg-node-mono">OLD WAY 02</text>
+          <text x="462" y="330" class="svg-node-title">Nearest Clinic Only</text>
+          <text x="462" y="348" class="svg-node-sub">Ignores full ERs → 25+ min hallway wait</text>
+        </g>
+
+        <g>
+          <rect x="704" y="290" width="180" height="80" rx="7" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="718" y="311" class="svg-node-mono">OLD WAY 03</text>
+          <text x="718" y="330" class="svg-node-title">Hits Closed Bridge</text>
+          <text x="718" y="348" class="svg-node-sub">Drives up to barrier, forced U-turn</text>
+        </g>
+
+        <line x1="20" y1="420" x2="980" y2="420" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <rect x="20" y="431" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+        <text x="40" y="440" class="svg-edge-label">Key safeguard (Virtual Bed Hold)</text>
+        <line x1="255" y1="436" x2="279" y2="436" stroke="#2e5aa8" stroke-width="1.8"/>
+        <text x="285" y="440" class="svg-edge-label">Live mid-trip protection</text>
+        <line x1="475" y1="436" x2="499" y2="436" stroke="#4f5d75" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="505" y="440" class="svg-edge-label">Same emergency call sent to Old Way</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 3. MICRO-LOGIC EXPLAINER CARDS -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-eyebrow">Steps 01–03 · Urgency, Traffic &amp; Pathfinding</div>
+      <div class="card-title">How Calls Are Ranked and Roads Are Scored</div>
+      <ul>
+        <li><strong>Urgency First, Without Starving Minor Calls:</strong> Life-threatening calls (<span class="mono-tag">s=3</span>) get 9× priority weight over minor ones (<span class="mono-tag">s=1</span>), while minor calls gain <span class="mono-tag">15 s</span> of priority credit per waiting tick so they are never ignored forever.</li>
+        <li><strong>Realistic Traffic Slowdowns:</strong> Road travel time grows sharply as traffic nears capacity (the standard BPR traffic formula). Closed or collapsed bridges get a huge penalty (<span class="mono-tag">10⁶ s</span>) so the router avoids them.</li>
+        <li><strong>Fast Map Search (<span class="mono-tag">A*</span>):</strong> Guides pathfinding toward the destination so every route or detour is found in under <span class="mono-tag">0.15 ms</span>.</li>
+      </ul>
+    </div>
+    <div class="card accent">
+      <div class="card-eyebrow accent">Steps 04–06 · Bed Holds, Global Matching &amp; Stability</div>
+      <div class="card-title">How Crowding and Route Flip-Flopping Are Prevented</div>
+      <ul>
+        <li><strong>Virtual Bed Hold (Shadow Bed):</strong> Counts both patients already in ER beds and ambulances currently driving there. Stops three crews from crowding into one 2-bed clinic.</li>
+        <li><strong>Global Matching (<span class="mono-tag">LAPJV</span>):</strong> Instead of greedy one-by-one picking, it solves all ambulance–call–hospital pairs together in <span class="mono-tag">0.0015 ms</span>.</li>
+        <li><strong>Anti-Zigzag Rule (90s Hysteresis):</strong> An ambulance will not switch hospitals mid-trip just to save a few seconds—it only switches if it saves at least <span class="mono-tag">90 s</span> or a road ahead closes.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 4. SVG 2: WORK SPLIT & TOOLING MAP (NO PERSONAL NAMES) -->
+  <section class="section">
+    <div class="section-head">
+      <div class="header-eyebrow">Diagram B · Modular Work Split &amp; System Boundary</div>
+      <h2>How Work Splits Cleanly Across Three Independent Tracks</h2>
+      <p class="subtitle">
+        Each track owns its own folder and can be built or updated independently. Every piece talks through one shared, frozen data format (<span class="mono-tag">contracts/schema.py</span>) so changes in one track cannot break the others.
+      </p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 460" width="1000" height="460" role="img" aria-labelledby="roles-map-title roles-map-desc">
+        <title id="roles-map-title">IntelliRoute EMS Track Ownership and System Boundary Map</title>
+        <desc id="roles-map-desc">Shows how Track 3 (Scenarios and Data), Track 1 (Adaptive Routing and 2.5D UI), and Track 2 (Baseline Router, KPIs, and Automated Gate) connect through the frozen contracts/schema.py boundary.</desc>
+        <defs>
+          <marker id="arr2-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4f5d75"/>
+          </marker>
+          <marker id="arr2-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#bf4520"/>
+          </marker>
+          <marker id="arr2-link" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <!-- 3 Column Zone Backgrounds -->
+        <rect x="20" y="18" width="286" height="392" rx="10" fill="#ffffff" stroke="rgba(45,49,66,0.14)" stroke-width="1"/>
+        <text x="36" y="42" class="svg-zone-label">TRACK 3 · SCENARIOS, MAP &amp; QA</text>
+
+        <rect x="330" y="18" width="320" height="392" rx="10" fill="#ececec" stroke="rgba(45,49,66,0.14)" stroke-width="1"/>
+        <text x="346" y="42" class="svg-zone-label">SHARED ENGINE &amp; RULEBOOK</text>
+
+        <rect x="674" y="18" width="306" height="392" rx="10" fill="#ffffff" stroke="rgba(45,49,66,0.14)" stroke-width="1"/>
+        <text x="690" y="42" class="svg-zone-label">TRACK 1 (ADAPTIVE) &amp; TRACK 2 (BASELINE)</text>
+
+        <!-- CONNECTORS (drawn BEFORE nodes) -->
+        <path d="M 286 105 L 346 105" fill="none" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr2-muted)"/>
+        <path d="M 286 215 L 312 215 Q 320 215 320 207 L 320 132 Q 320 124 328 124 L 346 124" fill="none" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr2-muted)"/>
+        <path d="M 490 156 L 490 184" fill="none" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arr2-accent)"/>
+        <path d="M 630 220 L 660 220 Q 668 220 668 212 L 668 113 Q 668 105 676 105 L 690 105" fill="none" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arr2-accent)"/>
+        <path d="M 630 245 L 690 245" fill="none" stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#arr2-link)"/>
+        <path d="M 960 110 L 964 110 Q 972 110 972 118 L 972 342 Q 972 350 964 350 L 960 350" fill="none" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr2-muted)"/>
+        <path d="M 694 260 L 664 260 Q 656 260 656 268 L 656 342 Q 656 350 648 350 L 634 350" fill="none" stroke="#2e5aa8" stroke-width="1.5" marker-end="url(#arr2-link)"/>
+        <path d="M 286 350 L 336 350" fill="none" stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr2-muted)"/>
+
+        <!-- NODES (9 total) -->
+        <g>
+          <rect x="40" y="64" width="246" height="82" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="54" y="84" class="svg-node-mono">TRACK 3 · CRISIS SCENARIOS</text>
+          <text x="54" y="103" class="svg-node-title">data/scenarios.json</text>
+          <text x="54" y="120" class="svg-node-sub">4 stress tests (S1–S4): calls &amp; closures</text>
+          <text x="54" y="135" class="svg-node-mono">checked by validate_json_configs.py</text>
+        </g>
+
+        <g>
+          <rect x="40" y="174" width="246" height="82" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="54" y="194" class="svg-node-mono">TRACK 1 + 3 · CITY NETWORK</text>
+          <text x="54" y="213" class="svg-node-title">city_map.json &amp; theme_palette</text>
+          <text x="54" y="230" class="svg-node-sub">Bab Ezzouar–El Harrach roads &amp; 5 ERs</text>
+          <text x="54" y="245" class="svg-node-mono">32 intersections · strongly connected</text>
+        </g>
+
+        <g>
+          <rect x="40" y="306" width="246" height="86" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="54" y="326" class="svg-node-mono">CROSS-PLATFORM LAUNCHER</text>
+          <text x="54" y="345" class="svg-node-title">start.py · start.sh · start.bat</text>
+          <text x="54" y="362" class="svg-node-sub">Starts local server &amp; opens UI on</text>
+          <text x="54" y="376" class="svg-node-sub">Windows, Linux, or macOS</text>
+        </g>
+
+        <g>
+          <rect x="350" y="64" width="280" height="92" rx="7" fill="#ffffff" stroke="rgba(45,49,66,0.25)" stroke-width="1.3"/>
+          <text x="364" y="84" class="svg-node-mono">TRACK 1 · TWIN-WORLD ENGINE</text>
+          <text x="364" y="103" class="svg-node-title">src/sim_engine.py</text>
+          <text x="364" y="121" class="svg-node-sub">Runs Old Way &amp; Smart Way side-by-side</text>
+          <text x="364" y="136" class="svg-node-sub">for 200 ticks → writes sim_data.json</text>
+        </g>
+
+        <g>
+          <rect x="350" y="188" width="280" height="86" rx="7" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.8"/>
+          <text x="364" y="208" class="svg-node-mono" style="fill:#bf4520;">SHARED RULEBOOK (FROZEN)</text>
+          <text x="364" y="227" class="svg-node-title">contracts/schema.py</text>
+          <text x="364" y="245" class="svg-node-sub">Defines exact input/output format</text>
+          <text x="364" y="260" class="svg-node-mono" style="fill:#bf4520;">Keeps all 3 tracks safely decoupled</text>
+        </g>
+
+        <g>
+          <rect x="340" y="306" width="290" height="86" rx="7" fill="#ffffff" stroke="#2e5aa8" stroke-width="1.5"/>
+          <text x="354" y="326" class="svg-node-mono" style="fill:#2e5aa8;">TRACK 2 · AUTOMATED SAFETY GATE</text>
+          <text x="354" y="345" class="svg-node-title">scripts/verify_goldfish_gate.py</text>
+          <text x="354" y="362" class="svg-node-sub">Checks code rules, JSON files, and</text>
+          <text x="354" y="377" class="svg-node-mono" style="fill:#2e5aa8;">82 automated math &amp; safety tests</text>
+        </g>
+
+        <g>
+          <rect x="694" y="64" width="266" height="92" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="708" y="84" class="svg-node-mono">TRACK 1 · SMART ROUTER</text>
+          <text x="708" y="103" class="svg-node-title">graph_core + adaptive_router</text>
+          <text x="708" y="121" class="svg-node-sub">Live traffic A*, Virtual Bed Hold,</text>
+          <text x="708" y="136" class="svg-node-sub">and global ambulance matching</text>
+        </g>
+
+        <g>
+          <rect x="694" y="188" width="266" height="88" rx="7" fill="#f5f5f5" stroke="#2e5aa8" stroke-width="1.4"/>
+          <text x="708" y="208" class="svg-node-mono" style="fill:#2e5aa8;">TRACK 2 · BASELINE &amp; SCORECARD</text>
+          <text x="708" y="227" class="svg-node-title">naive_router + kpi_aggregator</text>
+          <text x="708" y="245" class="svg-node-sub">Closest-first router + survival metrics</text>
+          <text x="708" y="260" class="svg-node-mono" style="fill:#2e5aa8;">Pure Python stdlib (zero extra libs)</text>
+        </g>
+
+        <g>
+          <rect x="694" y="306" width="266" height="86" rx="7" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+          <text x="708" y="326" class="svg-node-mono">TRACK 1 · INTERACTIVE MAP UI</text>
+          <text x="708" y="345" class="svg-node-title">ui/ (2.5D Tactical Map)</text>
+          <text x="708" y="362" class="svg-node-sub">Switch S1–S4, click roads to block,</text>
+          <text x="708" y="376" class="svg-node-sub">inspect live ambulance telemetry</text>
+        </g>
+
+        <line x1="20" y1="426" x2="980" y2="426" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <rect x="20" y="437" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+        <text x="40" y="446" class="svg-edge-label">Shared data contract</text>
+        <line x1="210" y1="442" x2="234" y2="442" stroke="#2e5aa8" stroke-width="1.8"/>
+        <text x="240" y="446" class="svg-edge-label">Baseline + automated verification</text>
+        <line x1="465" y1="442" x2="489" y2="442" stroke="#4f5d75" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="495" y="446" class="svg-edge-label">One-command local launch</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 5. COMPLETE STACK, FILES & SCRIPTS DIRECTORY -->
+  <section class="section">
+    <div class="section-head">
+      <div class="header-eyebrow">System Inventory · Files, Libraries &amp; Scripts</div>
+      <h2>What Each Component Does (and Why It Was Chosen)</h2>
+      <p class="subtitle">
+        Every major file, library, and helper script in the repository, mapped to its track and purpose.
+      </p>
+    </div>
+
+    <table class="stack-table">
+      <thead>
+        <tr>
+          <th>Component / File</th>
+          <th>Track</th>
+          <th>What It Does (Plain English)</th>
+          <th>Tech Stack &amp; Why</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>contracts/schema.py</td>
+          <td><strong>Shared</strong> (Frozen)</td>
+          <td>The strict data rulebook between the simulator and both routers so neither side can break the other.</td>
+          <td>Python <span class="mono-tag">TypedDict</span> + <span class="mono-tag">validate_dispatch_actions</span> checker.</td>
+        </tr>
+        <tr>
+          <td>src/graph_core.py</td>
+          <td><strong>Track 1</strong> (Core OR)</td>
+          <td>Calculates live road travel times under traffic and finds the fastest path around closed bridges.</td>
+          <td>BPR congestion formula + binary-heap <span class="mono-tag">A*</span> (<span class="mono-tag">&lt;0.15 ms</span>).</td>
+        </tr>
+        <tr>
+          <td>src/routers/adaptive_router.py</td>
+          <td><strong>Track 1</strong> (Core OR)</td>
+          <td>Holds virtual ER beds, puts critical patients first, and matches all ambulances to calls and hospitals globally.</td>
+          <td><span class="mono-tag">scipy.optimize.linear_sum_assignment</span> + <span class="mono-tag">numpy</span>.</td>
+        </tr>
+        <tr>
+          <td>src/sim_engine.py</td>
+          <td><strong>Track 1</strong> (Engine)</td>
+          <td>Runs the 200-tick Twin-World simulation (Old Way vs. Smart Way) and exports replay data for the map UI.</td>
+          <td>Deterministic Python simulator (<span class="mono-tag">seed=42</span>) + ER queue wait model.</td>
+        </tr>
+        <tr>
+          <td>src/routers/naive_router.py</td>
+          <td><strong>Track 2</strong> (Baseline)</td>
+          <td>Models a traditional dispatcher: closest ambulance, closest clinic, no traffic or full-ER awareness.</td>
+          <td><strong>Python stdlib only</strong> (<span class="mono-tag">heapq</span>, <span class="mono-tag">math</span>, <span class="mono-tag">copy</span>) — zero external dependencies.</td>
+        </tr>
+        <tr>
+          <td>src/telemetry/kpi_aggregator.py</td>
+          <td><strong>Track 2</strong> (Telemetry)</td>
+          <td>Computes final scorecard numbers: drive time, total treatment time, ER waits, roadblock hits, and survival %.</td>
+          <td><strong>Python stdlib only</strong> (logistic Golden-Hour survival curve).</td>
+        </tr>
+        <tr>
+          <td>data/scenarios.json &amp; city_map.json</td>
+          <td><strong>Track 3 + 1</strong> (Data)</td>
+          <td>The Eastern Algiers road network (5 hospitals, 32 intersections) and 4 benchmark crisis scenarios (<span class="mono-tag">S1–S4</span>).</td>
+          <td>JSON configs checked by <span class="mono-tag">scripts/validate_json_configs.py</span>.</td>
+        </tr>
+        <tr>
+          <td>ui/ (index.html + js/)</td>
+          <td><strong>Track 1</strong> (Frontend)</td>
+          <td>Interactive 2.5D map for switching <span class="mono-tag">S1–S4</span>, placing road hazards/explosions, and inspecting live ambulance metrics.</td>
+          <td>Vanilla HTML5 Canvas 2D + CSS + JS (runs offline at 60 FPS, no build step).</td>
+        </tr>
+        <tr>
+          <td>start.py · start.sh · start.bat</td>
+          <td><strong>Shared</strong> (Launcher)</td>
+          <td>One-command startup for Windows, Linux, and macOS: checks Python, refreshes sim data if needed, opens browser.</td>
+          <td>Python <span class="mono-tag">http.server</span> + <span class="mono-tag">webbrowser</span>.</td>
+        </tr>
+        <tr>
+          <td>scripts/verify_goldfish_gate.py</td>
+          <td><strong>Track 2</strong> (QA Gate)</td>
+          <td>Automated quality check before any commit: verifies code rules, JSON validity, and all mathematical invariants.</td>
+          <td>AST import audit + <span class="mono-tag">pytest</span> + <span class="mono-tag">Hypothesis</span> (82 tests).</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 6. BENCHMARK SCENARIOS -->
+  <section class="section">
+    <div class="section-head">
+      <div class="header-eyebrow">Benchmark Scenarios · S1 to S4</div>
+      <h2>What Each Crisis Scenario Tests</h2>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-eyebrow">S1 &amp; S2 · Hospital Crowding &amp; Bridge Failure</div>
+        <div class="card-title">S1 (Normal + Saturation) &amp; S2 (Bridge Collapse)</div>
+        <ul>
+          <li><strong>S1:</strong> Tests Virtual Bed Holds—the Old Way keeps sending ambulances to full 2-bay clinics while the Smart Way routes directly to open bays at Zemirli.</li>
+          <li><strong>S2:</strong> Closes major bridges mid-trip—the Smart Way detours before reaching the barrier (<span class="mono-tag">0</span> blocked hits); the Old Way drives into the barrier and turns around.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-eyebrow">S3 &amp; S4 · Rush-Hour Surge &amp; Full-System Saturation</div>
+        <div class="card-title">S3 (ER Surge + Traffic) &amp; S4 (All Hospitals Full)</div>
+        <ul>
+          <li><strong>S3:</strong> Combines heavy traffic congestion with simultaneous calls—urgency weighting prioritizes Critical Red (<span class="mono-tag">s=3</span>) patients first.</li>
+          <li><strong>S4:</strong> Pushes all 5 hospitals to 100% capacity—instead of crashing, the solver routes each patient to whichever hospital clears a bed soonest.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
