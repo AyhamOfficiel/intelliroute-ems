@@ -1,7 +1,7 @@
 # QA Acceptance Matrix & Defense Timing Rehearsal (QG-3.6)
 
 Status key: ✅ verified by running it · ⚠️ partly done · ⬜ needs a human action.
-Verified on a fresh copy of the repository: 61 tests passed (all except `tests/test_routers.py`, which needs the `hypothesis` package that was not installed in the review environment).
+Previous fresh-copy review: 61 tests passed; `tests/test_routers.py` was not run because Hypothesis was unavailable. This is not a complete gate result. The full gate remains unverified until `python scripts/verify_goldfish_gate.py` passes with requirements installed.
 
 ## 1. Acceptance Matrix by Workstream
 
@@ -12,10 +12,10 @@ Verified on a fresh copy of the repository: 61 tests passed (all except `tests/t
 | QG-2.5 | Ayham | `verify_goldfish_gate.py` + 500 Hypothesis tests | ⬜ | Must be run on a machine with `pip install -r requirements.txt`. |
 | QG-3.1 | Meriem | 5-facility table | ✅ | `docs/bab_ezzouar_empirical_parameters.md` §1. |
 | QG-3.2 | Meriem | Worked RTP example | ✅ | Recomputed: S3(27.5)=42.6 %, S3(7.5)=89.1 %, delta 46.5 points. |
-| QG-3.3 | Meriem | 4 scenarios, validator script | ⚠️ | 4 scenarios exist with the right incident counts (12/6/8/18) and ticks. `scripts/validate_json_configs.py` is missing. Scenario IDs and bridge names differ from the checklist wording. |
+| QG-3.3 | Meriem | 4 scenarios, validator script | ⚠️ | 4 scenarios are present. Validate incident counts and ticks against `data/scenarios.json` before claiming completion. `scripts/validate_json_configs.py` is present on current `main`. Scenario IDs and bridge labels differ from checklist wording; run the validator and align this checklist to the actual scenario data before marking complete. |
 | QG-3.4 | Meriem | Referential integrity and palette hex | ✅ | `tests/test_scenarios_schema.py` passes. |
-| QG-3.5 | Meriem | Scorecard table | ✅ | `docs/live_demo_runbook.md` §1, from real engine output. |
-| QG-3.6 | Meriem | 3 timed rehearsals | ⬜ | Fill Section 3 below after each rehearsal. |
+| QG-3.5 | Meriem | Scorecard table | ✅ | `docs/live_demo_runbook.md` §1 contains comparative scorecard figures; regenerate absolute KPIs and trace hashes on current `main` before final defense. |
+| QG-3.6 | Meriem | 3 timed rehearsals | ⬜ | Three timed rehearsals remain; fill Section 3 after each. |
 
 ## 2. Defense Plan (10 min talk + 5 min Q&A)
 
