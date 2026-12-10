@@ -312,7 +312,9 @@ def precompute_travel_times(
 
         while pq:
             d, u = heapq.heappop(pq)
-            if d > dist.get(u, float("inf")):
+            # heap entries hold the time rounded to TIE_DECIMALS, so compare against the rounded best
+            # time; comparing with the unrounded value wrongly discards nodes when rounding goes up
+            if d > round(dist.get(u, float("inf")), TIE_DECIMALS):
                 continue
 
             edges = sorted(adjacency.get(u, []), key=lambda e: (e.get("to", ""), e.get("edge_id", "")))
