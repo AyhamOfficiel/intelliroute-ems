@@ -115,58 +115,79 @@
 
     const elTime = document.getElementById("stat-time-val");
     const elUnit = document.getElementById("stat-unit-val");
-    const elRoute = document.getElementById("stat-route-val");
-    const elDelta = document.getElementById("stat-delta-val");
-    const elStatus = document.getElementById("stat-status");
+    const elDist = document.getElementById("stat-dist-val");
+    const elRun = document.getElementById("stat-run-val");
+    const elEta = document.getElementById("stat-eta-val");
+    const elSaved = document.getElementById("stat-saved-val");
+    const elKpiDelivered = document.getElementById("kpi-delivered-val");
+    const elKpiSos = document.getElementById("kpi-sos-val");
+    const elKpiHazards = document.getElementById("kpi-hazards-val");
     const elKpiOvr = document.getElementById("kpi-ovr-val");
-    const elKpiReroute = document.getElementById("kpi-reroute-val");
     const elCamLabel = document.getElementById("cam-label");
     const elObsType = document.getElementById("obs-type-label");
-    const elLayerLabel = document.getElementById("layer-label");
     const elMuteBtn = document.getElementById("mute-pill");
+    const elScenarioSelect = document.getElementById("scenario-select");
+    const elFollowReadout = document.getElementById("follow-readout");
     const elAmbBtns = document.querySelectorAll("[data-amb-id]");
+
+    function shortPhaseLabel(amb) {
+      if (amb.phase === "TO_SCENE") return "TO SOS";
+      if (amb.phase === "TRIAGE") return "PICKUP";
+      if (amb.phase === "TO_HOSPITAL") return ">" + (amb.targetHospitalId || "ER");
+      if (amb.phase === "DROPOFF") return "OFFLOAD";
+      if (amb.phase === "BLOCKED") return "BLOCKED";
+      return "READY";
+    }
 
     function syncHud() {
       const st = engine.state;
       const focusAmb = st.ambulances.find(a => a.id === camCtrl.cam.followedAmbId) || st.ambulances[0];
 
       if (elTime) elTime.textContent = formatTime(st.simSeconds);
-      if (elUnit && focusAmb) {
-        const destStr = focusAmb.phase === "TO_SCENE" ? "SCENE" : (focusAmb.targetHospitalId || "H1");
-        elUnit.textContent = focusAmb.id + " > " + destStr;
+      const focusMetrics = focusAmb ? engine.getUnitMetrics(focusAmb) : null;
+      if (elUnit && focusAmb && focusMetrics) {
+        const bayInfo = focusMetrics.freeBays > 0
+          ? focusMetrics.freeBays + "/" + focusMetrics.totalBays + " free"
+          : "FULL";
+        elUnit.textContent = focusAmb.id + " → " + focusMetrics.targetHospId + " (" + bayInfo + ")";
       }
-      // STATIC total planned route length in meters (does NOT move/count down!) + exact live delta!
-      if (elRoute && focusAmb) {
-        elRoute.textContent = focusAmb.plannedRouteM + "m";
-      }
-      if (elDelta && focusAmb) {
-        const d = focusAmb.routeDeltaM || 0;
-        if (d === 0) {
-          elDelta.textContent = "0m";
-          elDelta.style.color = "#94A3B8";
-        } else if (d > 0) {
-          elDelta.textContent = "+" + d + "m";
-          elDelta.style.color = "#FF9F1C";
+      if (elDist && focusMetrics) elDist.textContent = focusMetrics.plannedRouteM + "m";
+      if (elRun && focusMetrics) elRun.textContent = focusMetrics.traveledLegM + "m";
+      if (elEta && focusMetrics) elEta.textContent = focusMetrics.etaMin.toFixed(1) + "m";
+      if (elSaved && focusMetrics) {
+        if (focusMetrics.reroutedCount > 0 && focusMetrics.routeDeltaM !== 0) {
+          const sign = focusMetrics.routeDeltaM > 0 ? "+" : "";
+          elSaved.textContent = "DETOUR " + sign + focusMetrics.routeDeltaM + "m";
+          elSaved.className = "stat-tag rerouted";
         } else {
-          elDelta.textContent = d + "m";
-          elDelta.style.color = "#38EF7D";
+          elSaved.textContent = focusMetrics.speedKph + " km/h";
+          elSaved.className = "stat-tag";
         }
       }
-      if (elStatus && focusAmb) {
-        elStatus.textContent = focusAmb.statusTag;
-        elStatus.className = "stat-tag" + (focusAmb.reroutedCount > 0 ? " rerouted" : "");
+      if (elKpiDelivered) elKpiDelivered.textContent = String(st.kpis.adaptiveCompleted);
+      if (elKpiSos) {
+        const activeSos = st.incidents.filter(inc => inc.active).length;
+        elKpiSos.textContent = String(activeSos);
       }
-      if (elKpiOvr) elKpiOvr.textContent = st.kpis.adaptiveOverflows + " vs " + st.kpis.naiveOverflows;
-      if (elKpiReroute) elKpiReroute.textContent = String(st.kpis.adaptiveReroutes);
+      if (elKpiHazards) {
+        elKpiHazards.textContent = String(Object.keys(st.obstaclesByEdge).length);
+      }
+      if (elKpiOvr) {
+        const saved = Math.max(0, st.kpis.naiveOverflows - st.kpis.adaptiveOverflows);
+        elKpiOvr.textContent = String(saved);
+      }
       if (elCamLabel) {
-        elCamLabel.textContent = camCtrl.cam.mode === "OVERVIEW_2D"
-          ? "VIEW: 2D MAP [V]"
-          : "VIEW: 2.5D " + (camCtrl.cam.followedAmbId || "FREE") + " [V]";
+        elCamLabel.textContent = camCtrl.cam.mode === "OVERVIEW_2D" ? "2D [V]" : "2.5D [V]";
       }
-      if (elObsType) elObsType.textContent = "HAZARD: " + st.selectedObstacleType.toUpperCase() + " [O]";
-      if (elLayerLabel) elLayerLabel.textContent = "MODE: " + st.viewLayerMode + " [D]";
+      if (elObsType) elObsType.textContent = st.selectedObstacleType === "crash" ? "BLAST [O]" : "BLOCK [O]";
       if (elMuteBtn && root.IntelliRoute.AudioSFX) {
-        elMuteBtn.textContent = root.IntelliRoute.AudioSFX.isMuted() ? "SFX: OFF [M]" : "SFX: ON [M]";
+        elMuteBtn.textContent = root.IntelliRoute.AudioSFX.isMuted() ? "MUTE" : "SFX";
+      }
+      if (elScenarioSelect && st.activeScenarioId && document.activeElement !== elScenarioSelect && elScenarioSelect.value !== st.activeScenarioId) {
+        elScenarioSelect.value = st.activeScenarioId;
+      }
+      if (elFollowReadout) {
+        elFollowReadout.classList.toggle("visible", camCtrl.cam.mode === "FOLLOW_25D");
       }
       if (elAlert) {
         if (st.alerts.length > 0) {
@@ -179,6 +200,11 @@
         }
       }
       elAmbBtns.forEach(btn => {
+        const amb = st.ambulances.find(a => a.id === btn.dataset.ambId);
+        if (amb) {
+          const idxNum = amb.index + 1;
+          btn.textContent = "[" + idxNum + "] " + amb.id + " • " + shortPhaseLabel(amb);
+        }
         btn.classList.toggle("active", camCtrl.cam.mode === "FOLLOW_25D" && camCtrl.cam.followedAmbId === btn.dataset.ambId);
       });
     }
@@ -202,10 +228,17 @@
       telemetry.followedAmbId = camCtrl.cam.followedAmbId;
       telemetry.zoom = Number(camCtrl.cam.zoom.toFixed(3));
       telemetry.p25d = Number(camCtrl.cam.p25d.toFixed(3));
+      telemetry.activeScenarioId = engine.state.activeScenarioId;
+      telemetry.activeSosCount = engine.state.incidents.filter(inc => inc.active).length;
       telemetry.activeObstacles = Object.keys(engine.state.obstaclesByEdge).length;
       telemetry.selectedObstacleType = engine.state.selectedObstacleType;
       telemetry.viewLayerMode = engine.state.viewLayerMode;
+      telemetry.adaptiveCompleted = engine.state.kpis.adaptiveCompleted;
+      telemetry.adaptiveOverflows = engine.state.kpis.adaptiveOverflows;
+      telemetry.naiveOverflows = engine.state.kpis.naiveOverflows;
       telemetry.adaptiveReroutes = engine.state.kpis.adaptiveReroutes;
+      telemetry.focusRemainingDistM = focusAmb ? engine.getRemainingDistM(focusAmb) : 0;
+      telemetry.focusTraveledDistM = focusAmb ? Math.round(focusAmb.distanceM || 0) : 0;
       telemetry.focusPlannedRouteM = focusAmb ? focusAmb.plannedRouteM : 0;
       telemetry.focusRouteDeltaM = focusAmb ? focusAmb.routeDeltaM : 0;
       telemetry.tick = engine.state.tick;
@@ -314,10 +347,7 @@
         const types = engine.OBSTACLE_TYPES;
         engine.state.selectedObstacleType = types[(types.indexOf(engine.state.selectedObstacleType) + 1) % types.length];
       } else if (k === "c") engine.clearAllObstacles();
-      else if (k === "d") {
-        const modes = ["DUEL", "ADAPTIVE", "NAIVE", "HEATMAP"];
-        engine.state.viewLayerMode = modes[(modes.indexOf(engine.state.viewLayerMode) + 1) % modes.length];
-      } else if (k === "p") engine.state.paused = !engine.state.paused;
+      else if (k === "p") engine.state.paused = !engine.state.paused;
       else if (k === "m") root.IntelliRoute.AudioSFX.toggleMute();
       syncHud();
       updateTelemetry();
@@ -369,11 +399,14 @@
       engine.state.selectedObstacleType = types[(types.indexOf(engine.state.selectedObstacleType) + 1) % types.length];
     });
     bindClick("clear-pill", () => engine.clearAllObstacles());
-    bindClick("layer-pill", () => {
-      const modes = ["DUEL", "ADAPTIVE", "NAIVE", "HEATMAP"];
-      engine.state.viewLayerMode = modes[(modes.indexOf(engine.state.viewLayerMode) + 1) % modes.length];
-    });
     bindClick("mute-pill", () => root.IntelliRoute.AudioSFX.toggleMute());
+    if (elScenarioSelect) {
+      elScenarioSelect.addEventListener("change", () => {
+        engine.applyScenario(elScenarioSelect.value);
+        syncHud();
+        updateTelemetry();
+      });
+    }
 
     elAmbBtns.forEach(btn => {
       btn.addEventListener("click", () => { camCtrl.followAmbulance(btn.dataset.ambId); syncHud(); updateTelemetry(); });
@@ -400,6 +433,7 @@
       placeObstacle: (edgeIdx, type) => { const r = engine.toggleObstacleOnEdge(edgeIdx, type); syncHud(); updateTelemetry(); return r; },
       clearObstacles: () => { engine.clearAllObstacles(); syncHud(); updateTelemetry(); },
       setLayerMode: (mode) => { engine.state.viewLayerMode = mode; syncHud(); updateTelemetry(); },
+      setScenario: (key) => { const r = engine.applyScenario(key); syncHud(); updateTelemetry(); return r; },
       applyTheme: (themeJson) => { root.IntelliRoute.Theme.apply(themeJson); renderer.bakeStaticLayer(); },
       loadMap: (mapJson) => { rebindMap(root.IntelliRoute.MapBuilder.ingestExternalCityMap(mapJson)); },
       loadTrace: (traceJson) => { engine.loadExternalTrace(traceJson); syncHud(); updateTelemetry(); },

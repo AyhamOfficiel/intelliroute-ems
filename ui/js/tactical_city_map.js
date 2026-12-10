@@ -320,7 +320,7 @@
       { id: "H1", shortName: "METRO TRAUMA", name: "Metro Trauma Center",  nodeId: "W07", w: 46, d: 26, h: 26, totalBays: 8, initOccupied: 2, meanTreatS: 1080, dirs: [[1,-1],[0,-1],[1,0]] },
       { id: "H2", shortName: "NORTH MED",    name: "North Medical Center", nodeId: "R1",  w: 38, d: 24, h: 22, totalBays: 5, initOccupied: 1, meanTreatS: 1200, dirs: [[-1,-1],[0,-1],[1,-1]] },
       { id: "H3", shortName: "EAST CLINIC",  name: "East Sector Clinic",   nodeId: "F04", w: 32, d: 20, h: 18, totalBays: 3, initOccupied: 2, meanTreatS: 1440, dirs: [[0,-1],[1,-1],[-1,-1]] },
-      { id: "H4", shortName: "MIDTOWN ER",   name: "Midtown Emergency",    nodeId: "E04", w: 30, d: 18, h: 17, totalBays: 2, initOccupied: 1, meanTreatS: 1500, dirs: [[0,-1],[-1,-1],[1,-1]] },
+      { id: "H4", shortName: "MIDTOWN ER",   name: "Midtown Emergency",    nodeId: "E04", w: 30, d: 18, h: 17, totalBays: 2, initOccupied: 2, meanTreatS: 1500, dirs: [[0,-1],[-1,-1],[1,-1]] },
       { id: "H5", shortName: "WEST CLINIC",  name: "West Park Clinic",     nodeId: "C06", w: 30, d: 18, h: 17, totalBays: 2, initOccupied: 1, meanTreatS: 1320, dirs: [[-1,-1],[0,-1],[-1,1]] }
     ];
     const hospitals = rawHospitals.map(h => {
