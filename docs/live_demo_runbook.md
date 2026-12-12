@@ -35,7 +35,7 @@ The scorecard below was generated from the simulator on the latest `main` (10 De
 
 | Target (PRD) | Result | Verdict |
 | :--- | :--- | :--- |
-| Critical RTP at least 35 % lower | S3 −67.5 %; S1 −12.5 %, S2 −5.6 %, S4 0 % | Met in the surge scenario only |
+| Critical RTP at least 35 % lower | S3 −67.5 %; S1 −12.5 %, S2 −5.6 %, S4 −0.4 % (slightly worse) | Met in the surge scenario only |
 | RTA at least 15 % lower under disruption | S4 −27.5 %; S2 −12.5 % | Met in S4, just short in S2 |
 | ED ramping at least 75 % lower | 100 % lower in S1, S3 and S4 | Met |
 | Zero ER overflow events for adaptive | 0 in all four | Met |
