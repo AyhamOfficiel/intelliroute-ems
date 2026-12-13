@@ -1,21 +1,21 @@
 # QA Acceptance Matrix & Defense Timing Rehearsal (QG-3.6)
 
 Status key: ✅ verified by running it · ⚠️ partly done · ⬜ needs a human action.
-Previous fresh-copy review: 61 tests passed; `tests/test_routers.py` was not run because Hypothesis was unavailable. This is not a complete gate result. The full gate remains unverified until `python scripts/verify_goldfish_gate.py` passes with requirements installed.
+Verified by GitHub Actions on 12 Dec 2026 (run 48615067098): JSON validation, full `verify_goldfish_gate.py` including Hypothesis tests, scorecard generation, and LaTeX report compilation all passed.
 
 ## 1. Acceptance Matrix by Workstream
 
 | Gate | Owner | What is checked | Status | Evidence / note |
 | :--- | :--- | :--- | :---: | :--- |
-| QG-1.1 to QG-1.6 | Sabri | Graph, BPR, shadow beds, reroute, triage, determinism, 2.5D UI | ⚠️ | Engine ran with 5/5 internal invariant flags true in all 4 scenarios; trace hash identical across 2 runs. The 60 FPS UI claim was not measured. |
+| QG-1.1 to QG-1.6 | Sabri | Graph, BPR, shadow beds, reroute, triage, determinism, 2.5D UI | ⚠️ | Engine ran with 5/5 internal invariant flags true in all 4 scenarios; trace hash identical across 2 runs. The interface works; the 60 FPS performance target still needs a recorded browser measurement. |
 | QG-2.1 to QG-2.4 | Ayham | Immutability, nearest-ED baseline, bumper turnaround, KPI math | ✅ | `tests/test_naive_router.py` passes. |
-| QG-2.5 | Ayham | `verify_goldfish_gate.py` + 500 Hypothesis tests | ⬜ | Must be run on a machine with `pip install -r requirements.txt`. |
+| QG-2.5 | Ayham | `verify_goldfish_gate.py` + 500 Hypothesis tests | ✅ | GitHub Actions run 48615067098 passed the full gate on 12 Dec 2026. |
 | QG-3.1 | Meriem | 5-facility table | ✅ | `docs/bab_ezzouar_empirical_parameters.md` §1. |
 | QG-3.2 | Meriem | Worked RTP example | ✅ | Recomputed: S3(27.5)=42.6 %, S3(7.5)=89.1 %, delta 46.5 points. |
-| QG-3.3 | Meriem | 4 scenarios, validator script | ⚠️ | 4 scenarios are present. Validate incident counts and ticks against `data/scenarios.json` before claiming completion. `scripts/validate_json_configs.py` is present on current `main`. Scenario IDs and bridge labels differ from checklist wording; run the validator and align this checklist to the actual scenario data before marking complete. |
+| QG-3.3 | Meriem | 4 scenarios, validator script | ✅ | `scripts/validate_json_configs.py` and the scenario checks passed in GitHub Actions run 48615067098. Scenario IDs and labels are documented in `data/scenarios.json`. |
 | QG-3.4 | Meriem | Referential integrity and palette hex | ✅ | `tests/test_scenarios_schema.py` passes. |
-| QG-3.5 | Meriem | Scorecard table | ✅ | `docs/live_demo_runbook.md` §1 contains comparative scorecard figures; regenerate absolute KPIs and trace hashes on current `main` before final defense. |
-| QG-3.6 | Meriem | 3 timed rehearsals | ⬜ | Three timed rehearsals remain; fill Section 3 after each. |
+| QG-3.5 | Meriem | Scorecard table | ✅ | `docs/live_demo_runbook.md` §1 contains absolute and comparative scorecard values from current simulator output; KPI generation passed in GitHub Actions run 48615067098. |
+| QG-3.6 | Meriem | 3 timed rehearsals | ⬜ | Still pending: run and log three timed rehearsals with all three members. |
 
 ## 2. Defense Plan (10 min talk + 5 min Q&A)
 
